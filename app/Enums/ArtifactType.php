@@ -12,7 +12,7 @@ use App\Support\Artifacts\MarkdownArtifactHandler;
  * served from, and how it renders in the project stage. See docs/atelier.specs.md.
  *
  * - Markdown: raw markdown stored in the DB, server-rendered on the app origin.
- * - Html: a zip bundle unpacked to the sandbox origin, embedded via iframe.
+ * - Html: a zip bundle or single HTML page stored on the sandbox origin, embedded via iframe.
  * - File: any uploaded file (image, PDF, office doc, …) streamed from the app
  *   origin; the browser decides whether to render it inline or download it.
  */

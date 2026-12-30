@@ -160,6 +160,16 @@ it('toggles the password field between masked and readable', function () {
         ->assertSee('Hide');
 });
 
+it('says the saved password cannot be shown instead of faking a masked value', function () {
+    $project = Project::factory()->private('secret')->create();
+
+    Livewire::test(Manage::class, ['project' => $project])
+        ->assertSee('The current password cannot be shown.')
+        ->assertDontSee('••••••••')
+        // Nothing to reveal until a new password is typed or generated.
+        ->assertSeeHtml('x-bind:disabled="$wire.isPublic || ! $wire.newPassword"');
+});
+
 it('remasks the password field once the settings are saved', function () {
     $project = Project::factory()->private('secret')->create();
 

@@ -129,9 +129,9 @@ The artifact *concept* is unified, but each type has a **distinct storage pipeli
 
 ### 5.3 HTML artifacts (bundles)
 - An HTML artifact is **not a single file** — it is an HTML entry point plus a folder of artifacts (CSS/JS/images) with relative links.
-- **Upload = zip.** Admin uploads a `.zip`; the app unpacks it into a per-project/per-artifact directory in **sandbox storage** (§6).
+- **Upload = zip or a single HTML file.** Admin uploads a `.zip`; the app unpacks it into a per-project/per-artifact directory in **sandbox storage** (§6). A plain `.html`/`.htm` file is stored there as a one-file bundle, always named `index.html`.
 - HTML concepts are **self-contained** — they never call the Atelier backend (no forms posting to the app, no API). This keeps the sandbox origin airtight.
-- **Editing = re-upload the zip** (replaces the bundle). No in-app editing. This asymmetry with markdown is intentional and accepted.
+- **Editing = re-upload the zip or HTML file** (replaces the bundle). No in-app editing. This asymmetry with markdown is intentional and accepted.
 - On unpack: strip symlinks and path-traversal entries from the zip (untrusted-input hygiene, even though the operator is the uploader). Identify the entry file (e.g. `index.html`; if absent, require the operator to specify it).
 
 ### 5.4 File artifacts
@@ -203,7 +203,7 @@ Behind Laravel auth (admin login). Multiple admin users supported.
 - **Create / edit project** — title, generate/regenerate slug, set status, set visibility, set/rotate password (private only; set-and-forget, hashed, never displayed).
 - **Manage artifacts** within a project (one unified manager, one ordered list):
   - add markdown artifact (paste/upload `.md` + optional images), edit body in place.
-  - add HTML artifact (upload zip → unpack to sandbox), re-upload to replace.
+  - add HTML artifact (upload zip or HTML file → write to sandbox), re-upload to replace.
   - add file artifact (upload any file); choose `placement` (defaulted from MIME), re-upload to replace.
   - set/reorder `sort_order` (manual ordering across all types).
   - delete artifact (purges its on-disk files).

@@ -95,7 +95,7 @@ iframe to reach the sandbox origin below.
 
 ### 2. The sandbox vhost (required for HTML "pages")
 
-HTML artifacts are uploaded as zip bundles, unpacked to disk, and served from a
+HTML artifacts are uploaded as zip bundles or single HTML files, written to disk, and served from a
 **second, PHP-less document root** — a different origin from the app. This
 origin isolation is deliberate (ADR-0002 / specs §6): it keeps client-authored
 HTML from ever executing on the app's own origin.

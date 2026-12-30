@@ -6,6 +6,7 @@ use App\Models\Artifact;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -41,7 +42,7 @@ it('adds an html artifact from an uploaded zip', function () {
     Livewire::test(ArtifactsManager::class, ['project' => $this->project])
         ->call('startCreate', 'html')
         ->set('artifactTitle', 'Homepage Mockup')
-        ->set('zipFile', $upload)
+        ->set('bundleUpload', $upload)
         ->call('save')
         ->assertHasNoErrors()
         ->assertSet('showForm', true);
@@ -51,6 +52,57 @@ it('adds an html artifact from an uploaded zip', function () {
         ->and($artifact->entry_file)->toBe('index.html')
         ->and($artifact->bundle_path)->toBe($this->project->sandbox_token.'/'.$artifact->id);
 });
+
+it('adds an html artifact from a plain html file', function (string $filename, string $html) {
+    Livewire::test(ArtifactsManager::class, ['project' => $this->project])
+        ->call('startCreate', 'html')
+        ->set('artifactTitle', 'Homepage Mockup')
+        ->set('bundleUpload', UploadedFile::fake()->createWithContent($filename, $html))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $artifact = $this->project->artifacts()->sole();
+    expect($artifact->isHtml())->toBeTrue()
+        ->and($artifact->entry_file)->toBe('index.html')
+        ->and(File::get(config('atelier.sandbox.path').'/'.$artifact->bundle_path.'/index.html'))->toBe($html);
+})->with([
+    'full document' => ['mockup.html', '<!DOCTYPE html><html><body><h1>Mock</h1></body></html>'],
+    'fragment that sniffs as text' => ['mockup.html', 'Just a line of text'],
+    'htm in capitals' => ['MOCKUP.HTM', '<h1>Mock</h1>'],
+]);
+
+it('replaces a zipped bundle with a plain html file, ignoring the old entry file', function () {
+    $artifact = Artifact::factory()->for($this->project)->html()->create([
+        'bundle_path' => null,
+        'entry_file' => 'home.html',
+    ]);
+    $directory = config('atelier.sandbox.path').'/'.$this->project->sandbox_token.'/'.$artifact->id;
+    File::ensureDirectoryExists($directory);
+    File::put($directory.'/home.html', 'old');
+
+    Livewire::test(ArtifactsManager::class, ['project' => $this->project])
+        ->call('startEdit', $artifact->id)
+        ->assertSet('entryFile', 'home.html')
+        ->set('bundleUpload', UploadedFile::fake()->createWithContent('new.html', '<h1>New</h1>'))
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('entryFile', '');
+
+    expect($artifact->refresh()->entry_file)->toBe('index.html')
+        ->and(File::get($directory.'/index.html'))->toBe('<h1>New</h1>')
+        ->and(File::exists($directory.'/home.html'))->toBeFalse();
+});
+
+it('rejects an html artifact upload that is neither a page nor a real zip', function (string $filename) {
+    Livewire::test(ArtifactsManager::class, ['project' => $this->project])
+        ->call('startCreate', 'html')
+        ->set('artifactTitle', 'Nope')
+        ->set('bundleUpload', UploadedFile::fake()->createWithContent($filename, '<h1>Mock</h1>'))
+        ->call('save')
+        ->assertHasErrors('bundleUpload');
+
+    expect($this->project->artifacts()->count())->toBe(0);
+})->with(['notes.txt', 'disguised.zip']);
 
 it('adds a file artifact and defaults its placement from the mime type', function () {
     Storage::fake('local');

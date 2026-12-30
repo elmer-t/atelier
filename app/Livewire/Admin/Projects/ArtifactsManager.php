@@ -14,6 +14,7 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -49,7 +50,7 @@ class ArtifactsManager extends Component
 
     public ?TemporaryUploadedFile $mdFile = null;
 
-    public ?TemporaryUploadedFile $zipFile = null;
+    public ?TemporaryUploadedFile $bundleUpload = null;
 
     public ?TemporaryUploadedFile $image = null;
 
@@ -336,8 +337,20 @@ class ArtifactsManager extends Component
 
         $this->validate([
             'artifactTitle' => ['required', 'string', 'max:255'],
-            'zipFile' => [$creating ? 'required' : 'nullable', 'file', 'mimes:zip', 'max:51200'],
+            'bundleUpload' => [
+                $creating ? 'required' : 'nullable',
+                'file',
+                'extensions:zip,html,htm',
+                // A page's type cannot be sniffed reliably (a fragment reads as plain
+                // text), and it only ever reaches the sandbox, so only zips are checked.
+                Rule::when(! $this->uploadedPlainHtml(), ['mimes:zip']),
+                'max:51200',
+            ],
             'entryFile' => ['nullable', 'string', 'max:255'],
+        ], [
+            'bundleUpload.required' => __('Select an HTML file or a zip archive.'),
+            'bundleUpload.extensions' => __('You cannot upload this type of file. Upload an HTML file or a zip archive.'),
+            'bundleUpload.mimes' => __('The file that you uploaded is not a correct zip archive.'),
         ]);
 
         $artifact = $this->editingArtifactId
@@ -347,28 +360,44 @@ class ArtifactsManager extends Component
         $artifact->fill(['title' => $this->artifactTitle, 'type' => ArtifactType::Html]);
         $artifact->save();
 
-        if ($this->zipFile) {
+        if ($this->bundleUpload) {
             try {
-                $result = $unpacker->unpack(
-                    $this->zipFile->getRealPath(),
-                    $this->project,
-                    $artifact,
-                    filled($this->entryFile) ? $this->entryFile : null,
-                );
+                $result = $this->uploadedPlainHtml()
+                    ? $unpacker->storePage($this->bundleUpload->getRealPath(), $this->project, $artifact)
+                    : $unpacker->unpack(
+                        $this->bundleUpload->getRealPath(),
+                        $this->project,
+                        $artifact,
+                        filled($this->entryFile) ? $this->entryFile : null,
+                    );
             } catch (\RuntimeException $e) {
                 if ($creating) {
                     $artifact->delete();
                 }
 
-                $this->addError('zipFile', $e->getMessage());
+                $this->addError('bundleUpload', $e->getMessage());
 
                 return;
             }
 
             $artifact->update($result);
+
+            // A plain page has no entry file to choose; drop one left from an earlier zip.
+            if ($this->uploadedPlainHtml()) {
+                $this->entryFile = '';
+            }
         }
 
         $this->finish($artifact, __('HTML page saved.'));
+    }
+
+    /**
+     * Whether the chosen upload is a single HTML page rather than a zipped bundle.
+     */
+    protected function uploadedPlainHtml(): bool
+    {
+        return $this->bundleUpload !== null
+            && in_array(strtolower($this->bundleUpload->getClientOriginalExtension()), ['html', 'htm'], true);
     }
 
     protected function saveFile(): void
@@ -521,7 +550,7 @@ class ArtifactsManager extends Component
 
         // Uploads are consumed by the save; leaving them set would re-apply the
         // same file on the next one.
-        $this->reset(['mdFile', 'zipFile', 'image', 'file']);
+        $this->reset(['mdFile', 'bundleUpload', 'image', 'file']);
         $this->resetErrorBag();
 
         // The history gained a Revision and the list may have gained a row.
@@ -538,7 +567,7 @@ class ArtifactsManager extends Component
      */
     public function resetForm(): void
     {
-        $this->reset(['showForm', 'editingArtifactId', 'formType', 'artifactTitle', 'body', 'entryFile', 'placement', 'mdFile', 'zipFile', 'image', 'file', 'compareFromId', 'compareToId']);
+        $this->reset(['showForm', 'editingArtifactId', 'formType', 'artifactTitle', 'body', 'entryFile', 'placement', 'mdFile', 'bundleUpload', 'image', 'file', 'compareFromId', 'compareToId']);
         $this->resetErrorBag();
         $this->forgetComparison();
         $this->announceFormSettled();

@@ -275,16 +275,17 @@
                 @elseif ($formType === 'html')
                     @if ($editingArtifactId)
                         <flux:callout icon="information-circle" variant="secondary">
-                            <flux:callout.text>Upload a new zip to replace the current bundle, or leave empty to keep it.</flux:callout.text>
+                            <flux:callout.text>Upload a new HTML file or zip to replace the current page, or leave empty to keep it.</flux:callout.text>
                         </flux:callout>
                     @endif
-                    <flux:input type="file" wire:model="zipFile" label="HTML bundle (.zip)" accept=".zip" />
-                    <flux:error name="zipFile" />
+                    <flux:input type="file" wire:model="bundleUpload" label="HTML file or bundle (.html, .zip)" accept=".html,.htm,.zip"
+                        description="Use a zip when the page needs its own CSS, script or image files." />
+                    <flux:error name="bundleUpload" />
                     <flux:input wire:model="entryFile" label="Entry file (optional)" placeholder="index.html"
-                        description="Leave blank to auto-detect (index.html preferred)." />
+                        description="Only for a zip. Leave blank to auto-detect (index.html preferred)." />
 
-                    <div wire:loading wire:target="zipFile,save">
-                        <flux:text size="sm" class="text-zinc-400">Uploading &amp; unpacking…</flux:text>
+                    <div wire:loading wire:target="bundleUpload,save">
+                        <flux:text size="sm" class="text-zinc-400">Uploading…</flux:text>
                     </div>
                 @else
                     @if ($editingArtifactId)

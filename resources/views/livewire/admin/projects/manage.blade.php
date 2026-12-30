@@ -144,12 +144,14 @@
                     <flux:input :type="$revealPassword ? 'text' : 'password'" wire:model="newPassword"
                         x-bind:disabled="$wire.isPublic" copyable
                         label="{{ $project->password_hash ? 'Rotate password' : 'Password' }}"
-                        placeholder="{{ $project->password_hash ? '••••••••' : 'Required when private' }}"
-                        description="{{ $project->password_hash ? 'Rotating signs out existing viewers.' : '' }}" />
+                        placeholder="{{ $project->password_hash ? 'Enter a new password' : 'Required when private' }}"
+                        description="{{ $project->password_hash ? 'The current password cannot be shown. Leave blank to keep it. Rotating signs out existing viewers.' : '' }}" />
 
                     {{-- One click gives a strong, memorable passphrase a Creator can read
                          aloud to a Client — no reused or short-but-annoying passwords (#43).
                          Generating unmasks the field so the value is actually readable. --}}
+                    {{-- Only a hash of the saved password exists, so Show can only ever reveal
+                         a new one: it stays disabled until there is something to show. --}}
                     <div class="mt-2 flex flex-wrap items-center gap-1">
                         <flux:button type="button" variant="ghost" size="sm" icon="sparkles"
                             wire:click="generatePassphrase" x-bind:disabled="$wire.isPublic"
@@ -159,7 +161,7 @@
 
                         <flux:button type="button" variant="ghost" size="sm"
                             :icon="$revealPassword ? 'eye-slash' : 'eye'"
-                            wire:click="$toggle('revealPassword')" x-bind:disabled="$wire.isPublic"
+                            wire:click="$toggle('revealPassword')" x-bind:disabled="$wire.isPublic || ! $wire.newPassword"
                             data-test="toggle-password-visibility">
                             {{ $revealPassword ? 'Hide' : 'Show' }}
                         </flux:button>

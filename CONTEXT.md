@@ -79,8 +79,8 @@ to the User who saved it. A Creator-side authoring concern, invisible to Clients
 _Avoid_: version, snapshot, edit
 
 **HTML artifact**:
-A self-contained HTML/CSS/JS showcase (mockup, prototype) uploaded as a zip and served from
-the sandbox as a bundle. Never calls the app back.
+A self-contained HTML/CSS/JS showcase (mockup, prototype) uploaded as a zip, or as a single
+HTML file, and served from the sandbox as a bundle. Never calls the app back.
 
 **File artifact**:
 Any uploaded file (image, PDF, office document, zip, …) streamed to the browser as-is;

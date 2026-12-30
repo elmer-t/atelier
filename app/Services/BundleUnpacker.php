@@ -9,7 +9,7 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * Unpacks an uploaded HTML bundle (a .zip) into sandbox storage.
+ * Writes an uploaded HTML bundle (a .zip, or a single HTML page) into sandbox storage.
  *
  * The sandbox directory is the document root of a separate, PHP-less vhost, so
  * this is untrusted-input territory even though the operator is the uploader:
@@ -54,6 +54,31 @@ class BundleUnpacker
         return [
             'bundle_path' => $relative,
             'entry_file' => $entry,
+        ];
+    }
+
+    /**
+     * Store a single HTML page as a one-file bundle, replacing any existing bundle
+     * for that artifact. It is always written as index.html, so the uploaded
+     * filename never reaches the sandbox document root.
+     *
+     * @return array{bundle_path: string, entry_file: string}
+     */
+    public function storePage(string $htmlPath, Project $project, Artifact $artifact): array
+    {
+        $relative = $project->sandbox_token.'/'.$artifact->id;
+        $destination = $this->sandboxRoot().'/'.$relative;
+
+        $this->clearDirectory($destination);
+        File::ensureDirectoryExists($destination);
+
+        if (! File::copy($htmlPath, $destination.'/index.html')) {
+            throw new RuntimeException('The system cannot store the HTML file. Try again.');
+        }
+
+        return [
+            'bundle_path' => $relative,
+            'entry_file' => 'index.html',
         ];
     }
 
