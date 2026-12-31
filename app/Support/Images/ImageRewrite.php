@@ -19,15 +19,21 @@ class ImageRewrite
     /** @var list<array{int, int}|string> Ranges (offset, length) to copy, and new bytes. */
     private array $parts = [];
 
-    public function __construct(private readonly string $path)
-    {
-        $source = @fopen($path, 'rb');
-        $size = @filesize($path);
+    private readonly string $path;
 
-        if ($source === false || $size === false) {
+    public function __construct(string $path)
+    {
+        // Without symbolic links: a storage folder is often one, and save() has to put its
+        // temporary file next to the real file.
+        $realPath = realpath($path);
+        $source = $realPath === false ? false : @fopen($realPath, 'rb');
+        $size = $realPath === false ? false : @filesize($realPath);
+
+        if ($realPath === false || $source === false || $size === false) {
             throw new RuntimeException("Cannot open {$path}.");
         }
 
+        $this->path = $realPath;
         $this->source = $source;
         $this->size = $size;
     }
@@ -154,15 +160,17 @@ class ImageRewrite
     public function save(): void
     {
         $directory = dirname($this->path);
-        $temporary = @tempnam($directory, '.clean');
 
-        if ($temporary === false || dirname($temporary) !== $directory) {
+        // Checked first, because tempnam() falls back to another folder.
+        $temporary = is_writable($directory) ? tempnam($directory, '.clean') : false;
+
+        if ($temporary === false) {
             throw new RuntimeException("Cannot write in {$directory}.");
         }
 
         try {
             $this->write($temporary);
-            chmod($temporary, (int) fileperms($this->path) & 0777);
+            $this->copyAccess($temporary);
 
             if (! rename($temporary, $this->path)) {
                 throw new RuntimeException("Cannot replace {$this->path}.");
@@ -174,6 +182,23 @@ class ImageRewrite
         }
 
         clearstatcache(true, $this->path);
+    }
+
+    /**
+     * Give the new file the permissions of the old one, and its owner when a command runs
+     * as root: the web server still has to read it.
+     */
+    private function copyAccess(string $path): void
+    {
+        chmod($path, (int) fileperms($this->path) & 0777);
+
+        if (fileowner($path) !== fileowner($this->path)) {
+            @chown($path, (int) fileowner($this->path));
+        }
+
+        if (filegroup($path) !== filegroup($this->path)) {
+            @chgrp($path, (int) filegroup($this->path));
+        }
     }
 
     private function write(string $path): void

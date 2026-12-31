@@ -10,11 +10,6 @@ use App\Support\Images\UnreadableImage;
  * piece of video behind it, as some phones store it.
  */
 
-function imageFixture(string $name): string
-{
-    return file_get_contents(base_path("tests/Fixtures/images/{$name}"));
-}
-
 /** What is left of the image after cleaning. */
 function cleaned(string $image): string
 {
@@ -66,6 +61,7 @@ it('leaves no metadata in an image', function (string $name) {
         ->and(strlen($clean))->toBeLessThan(strlen($original));
 })->with(['photo.jpg', 'photo.png', 'photo.webp', 'animated.gif', 'animated.png', 'animated.webp']);
 
+// GD cannot read an animated WebP; its frames are compared below.
 it('does not change a pixel', function (string $name) {
     expect(pixels(cleaned(imageFixture($name))))->toBe(pixels(imageFixture($name)));
 })->with(['photo.jpg', 'photo.png', 'photo.webp', 'animated.gif', 'animated.png']);
@@ -180,6 +176,74 @@ it('finds nothing left to remove in a cleaned image', function (string $name) {
 
     unlink($path);
 })->with(['photo.jpg', 'photo.png', 'photo.webp', 'animated.gif', 'animated.png', 'animated.webp']);
+
+it('drops what is not part of the picture from inside a WebP frame', function () {
+    $original = cleaned(imageFixture('animated.webp'));
+    $frame = strpos($original, 'ANMF');
+    $size = unpack('V', $original, $frame + 4)[1];
+    $extra = 'note'.pack('V', 6).'SECRET';
+    $withNote = substr($original, 0, $frame + 4).pack('V', $size + strlen($extra))
+        .substr($original, $frame + 8, $size).$extra.substr($original, $frame + 8 + $size);
+    $withNote = substr_replace($withNote, pack('V', strlen($withNote) - 8), 4, 4);
+
+    expect(cleaned($withNote))->toBe($original);
+});
+
+it('drops reserved segments from a JPEG', function () {
+    $original = cleaned(imageFixture('photo.jpg'));
+
+    expect(cleaned("\xFF\xD8\xFF\xC8\0\x08SECRET".substr($original, 2)))->toBe($original);
+});
+
+it('keeps the colour profile of a GIF', function () {
+    $original = cleaned(imageFixture('animated.gif'));
+    $profile = "\x21\xFF\x0BICCRGBG1012\x03abc\0";
+    $withProfile = substr($original, 0, -1).$profile.';';
+
+    expect(cleaned($withProfile))->toBe($withProfile);
+});
+
+it('accepts a GIF without its end byte, or with a 0 in front of it', function () {
+    $original = cleaned(imageFixture('animated.gif'));
+    $withoutEnd = substr($original, 0, -1);
+
+    expect(cleaned($withoutEnd))->toBe($original)
+        ->and(cleaned($withoutEnd."\0;"))->toBe($original);
+});
+
+it('does not read a large image into memory', function () {
+    $image = cleaned(imageFixture('photo.jpg'));
+    $path = tempnam(sys_get_temp_dir(), 'atelier-test');
+    file_put_contents($path, substr($image, 0, -2));
+
+    // 32 MB more of picture data, and metadata behind it.
+    for ($i = 0; $i < 32; $i++) {
+        file_put_contents($path, str_repeat("\x11", 1 << 20), FILE_APPEND);
+    }
+
+    file_put_contents($path, "\xFF\xD9SECRET", FILE_APPEND);
+    memory_reset_peak_usage();
+    $memory = memory_get_usage();
+
+    expect(app(ImageMetadataRemover::class)->remove($path))->toBeTrue()
+        ->and(memory_get_peak_usage() - $memory)->toBeLessThan(2 << 20);
+    unlink($path);
+});
+
+it('works in a folder that is reached through a symbolic link', function () {
+    $folder = sys_get_temp_dir().'/atelier-test-'.uniqid();
+    mkdir($folder);
+    symlink($folder, "{$folder}-link");
+    file_put_contents("{$folder}/photo.jpg", imageFixture('photo.jpg'));
+
+    app(ImageMetadataRemover::class)->remove("{$folder}-link/photo.jpg");
+
+    expect(file_get_contents("{$folder}/photo.jpg"))->not->toContain('SECRET')
+        ->and(array_values(array_diff(scandir($folder), ['.', '..'])))->toBe(['photo.jpg']);
+    unlink("{$folder}/photo.jpg");
+    unlink("{$folder}-link");
+    rmdir($folder);
+});
 
 it('refuses a damaged image and leaves the file as it is', function (string $image) {
     $path = tempnam(sys_get_temp_dir(), 'atelier-test');

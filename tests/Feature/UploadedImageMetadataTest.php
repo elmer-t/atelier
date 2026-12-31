@@ -5,6 +5,7 @@ use App\Livewire\Admin\Projects\ArtifactsManager;
 use App\Models\Artifact;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\ImageMetadataRemover;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -16,11 +17,6 @@ beforeEach(function () {
     $this->actingAs(User::factory()->create());
 });
 
-function photoWithMetadata(string $name = 'photo.jpg'): string
-{
-    return file_get_contents(base_path("tests/Fixtures/images/{$name}"));
-}
-
 function artifactForm(Project $project): Testable
 {
     return Livewire::test(ArtifactsManager::class, ['project' => $project]);
@@ -30,13 +26,13 @@ function artifactForm(Project $project): Testable
 function storedWithMetadata(Project $project, string $name): Artifact
 {
     $path = "artifacts/{$project->id}/{$name}";
-    Storage::disk('local')->put($path, photoWithMetadata($name));
+    Storage::disk('local')->put($path, imageFixture($name));
 
     return Artifact::factory()->for($project)->file()->create([
         'original_filename' => $name,
         'stored_path' => $path,
         'mime_type' => 'image/'.str_replace('jpg', 'jpeg', pathinfo($name, PATHINFO_EXTENSION)),
-        'size_bytes' => strlen(photoWithMetadata($name)),
+        'size_bytes' => strlen(imageFixture($name)),
         'updated_at' => now()->subMonth(),
     ]);
 }
@@ -45,7 +41,7 @@ it('sends an uploaded photo without its metadata from every address', function (
     artifactForm($this->project)
         ->call('startCreate', 'file')
         ->set('artifactTitle', 'Photo')
-        ->set('file', UploadedFile::fake()->createWithContent('photo.jpg', photoWithMetadata()))
+        ->set('file', UploadedFile::fake()->createWithContent('photo.jpg', imageFixture('photo.jpg')))
         ->set('placement', $placement->value)
         ->call('save')
         ->assertHasNoErrors();
@@ -75,7 +71,7 @@ it('goes by the content of the file, not by its extension', function () {
     artifactForm($this->project)
         ->call('startCreate', 'file')
         ->set('artifactTitle', 'Photo')
-        ->set('file', UploadedFile::fake()->createWithContent('photo.png', photoWithMetadata('photo.webp')))
+        ->set('file', UploadedFile::fake()->createWithContent('photo.png', imageFixture('photo.webp')))
         ->call('save')
         ->assertHasNoErrors();
 
@@ -87,7 +83,7 @@ it('cleans the image that replaces another file', function () {
 
     artifactForm($this->project)
         ->call('startEdit', $artifact->id)
-        ->set('file', UploadedFile::fake()->createWithContent('new.jpg', photoWithMetadata()))
+        ->set('file', UploadedFile::fake()->createWithContent('new.jpg', imageFixture('photo.jpg')))
         ->call('save')
         ->assertHasNoErrors();
 
@@ -99,7 +95,7 @@ it('cleans the image that replaces another file', function () {
 it('sends an image in markdown without its metadata', function () {
     $form = artifactForm($this->project)
         ->call('startCreate', 'markdown')
-        ->set('image', UploadedFile::fake()->createWithContent('photo.jpg', photoWithMetadata()))
+        ->set('image', UploadedFile::fake()->createWithContent('photo.jpg', imageFixture('photo.jpg')))
         ->call('uploadImage')
         ->assertHasNoErrors();
 
@@ -112,15 +108,18 @@ it('sends an image in markdown without its metadata', function () {
 
 it('refuses a damaged image and keeps the existing file', function () {
     $artifact = storedWithMetadata($this->project, 'photo.png');
-    $damaged = UploadedFile::fake()->createWithContent('new.jpg', substr(photoWithMetadata(), 0, 600));
+    $damaged = UploadedFile::fake()->createWithContent('new.jpg', substr(imageFixture('photo.jpg'), 0, 600));
 
-    artifactForm($this->project)
+    $form = artifactForm($this->project)
         ->call('startEdit', $artifact->id)
         ->set('artifactTitle', 'New title')
         ->set('file', $damaged)
         ->call('save')
         ->assertHasErrors('file')
-        ->assertSee('The system cannot read this image.');
+        ->assertSee('The system cannot read this image.')
+        ->assertSet('file', null);
+
+    expect(substr_count($form->html(), 'The system cannot read this image.'))->toBe(1);
 
     expect($artifact->fresh())
         ->title->toBe($artifact->title)
@@ -131,7 +130,7 @@ it('refuses a damaged image and keeps the existing file', function () {
 it('refuses a damaged image for markdown', function () {
     artifactForm($this->project)
         ->call('startCreate', 'markdown')
-        ->set('image', UploadedFile::fake()->createWithContent('new.jpg', substr(photoWithMetadata(), 0, 600)))
+        ->set('image', UploadedFile::fake()->createWithContent('new.jpg', substr(imageFixture('photo.jpg'), 0, 600)))
         ->call('uploadImage')
         ->assertHasErrors('image')
         ->assertSet('body', '');
@@ -156,7 +155,7 @@ describe('atelier:remove-image-metadata', function () {
     beforeEach(function () {
         $this->photo = storedWithMetadata($this->project, 'photo.jpg');
         $this->markdownImage = "markdown-images/{$this->project->id}/drawing.gif";
-        Storage::disk('local')->put($this->markdownImage, photoWithMetadata('animated.gif'));
+        Storage::disk('local')->put($this->markdownImage, imageFixture('animated.gif'));
     });
 
     it('cleans the stored files and markdown images, once', function () {
@@ -186,9 +185,9 @@ describe('atelier:remove-image-metadata', function () {
             ->expectsOutput('Would remove the metadata from 2 image(s).')
             ->assertSuccessful();
 
-        expect(Storage::disk('local')->get($this->photo->stored_path))->toBe(photoWithMetadata())
-            ->and(Storage::disk('local')->get($this->markdownImage))->toBe(photoWithMetadata('animated.gif'))
-            ->and($this->photo->fresh()->size_bytes)->toBe(strlen(photoWithMetadata()));
+        expect(Storage::disk('local')->get($this->photo->stored_path))->toBe(imageFixture('photo.jpg'))
+            ->and(Storage::disk('local')->get($this->markdownImage))->toBe(imageFixture('animated.gif'))
+            ->and($this->photo->fresh()->size_bytes)->toBe(strlen(imageFixture('photo.jpg')));
     });
 
     it('asks first, because it cannot be undone', function () {
@@ -197,12 +196,12 @@ describe('atelier:remove-image-metadata', function () {
             ->expectsOutput('Aborted.')
             ->assertSuccessful();
 
-        expect(Storage::disk('local')->get($this->photo->stored_path))->toBe(photoWithMetadata());
+        expect(Storage::disk('local')->get($this->photo->stored_path))->toBe(imageFixture('photo.jpg'));
     });
 
     it('names a damaged and a missing file, and does the others', function () {
         $damaged = storedWithMetadata($this->project, 'photo.png');
-        Storage::disk('local')->put($damaged->stored_path, $content = substr(photoWithMetadata('photo.png'), 0, 900));
+        Storage::disk('local')->put($damaged->stored_path, $content = substr(imageFixture('photo.png'), 0, 900));
         $missing = storedWithMetadata($this->project, 'photo.webp');
         Storage::disk('local')->delete($missing->stored_path);
 
@@ -214,6 +213,17 @@ describe('atelier:remove-image-metadata', function () {
 
         expect(Storage::disk('local')->get($damaged->stored_path))->toBe($content)
             ->and(Storage::disk('local')->get($this->photo->stored_path))->not->toContain('SECRET');
+    });
+
+    it('names a file that it cannot open, and does the others', function () {
+        $this->mock(ImageMetadataRemover::class)
+            ->shouldReceive('remove')->with(Storage::disk('local')->path($this->photo->stored_path))->andThrow(new RuntimeException)
+            ->shouldReceive('remove')->with(Storage::disk('local')->path($this->markdownImage))->andReturnTrue();
+
+        $this->artisan('atelier:remove-image-metadata --force')
+            ->expectsOutput("Not cleaned, no access to the file: {$this->photo->stored_path}")
+            ->expectsOutput('Removed the metadata from 1 image(s).')
+            ->assertFailed();
     });
 
     it('leaves other files alone', function () {

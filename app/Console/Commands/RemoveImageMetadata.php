@@ -7,11 +7,13 @@ use App\Services\ImageMetadataRemover;
 use App\Support\Images\UnreadableImage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 /**
  * Cleans the images that were uploaded before Atelier removed metadata at upload (#57):
  * image files of every placement, and the images in markdown. To run once after that
- * update; a second run finds nothing to do. Confirms before acting unless --force.
+ * update; a second run has only the files to do that this one could not clean, which are
+ * named in the output. Confirms before acting unless --force.
  */
 class RemoveImageMetadata extends Command
 {
@@ -52,7 +54,7 @@ class RemoveImageMetadata extends Command
         }
 
         $this->info(match (true) {
-            $this->cleaned === 0 => 'No stored image has metadata.',
+            $this->cleaned === 0 && $this->complete => 'No stored image has metadata.',
             $dryRun => "Would remove the metadata from {$this->cleaned} image(s).",
             default => "Removed the metadata from {$this->cleaned} image(s).",
         });
@@ -81,6 +83,8 @@ class RemoveImageMetadata extends Command
             }
         } catch (UnreadableImage) {
             $this->reportProblem("Not cleaned, the image is damaged: {$path}");
+        } catch (RuntimeException) {
+            $this->reportProblem("Not cleaned, no access to the file: {$path}");
         }
     }
 

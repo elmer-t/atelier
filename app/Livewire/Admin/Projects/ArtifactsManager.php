@@ -24,6 +24,7 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use RuntimeException;
 
 /**
  * @phpstan-import-type DiffSection from RevisionDiff
@@ -390,7 +391,7 @@ class ArtifactsManager extends Component
                         $artifact,
                         filled($this->entryFile) ? $this->entryFile : null,
                     );
-            } catch (\RuntimeException $e) {
+            } catch (RuntimeException $e) {
                 if ($creating) {
                     $artifact->delete();
                 }
@@ -423,14 +424,21 @@ class ArtifactsManager extends Component
     /**
      * Take the metadata out of an uploaded image before it is stored, so that the original
      * never is (#57). Any other file passes unchanged. False when the image is damaged: its
-     * metadata cannot be found then, so it is refused.
+     * metadata cannot be found then, so it is refused and not kept.
      */
     protected function cleanUpload(ImageMetadataRemover $remover, string $field): bool
     {
         try {
             $remover->remove($this->{$field}->getRealPath());
         } catch (UnreadableImage) {
+            $this->{$field}->delete();
+            $this->reset($field);
             $this->addError($field, __('The system cannot read this image. Open it in an image editor, save it again, and upload the new file.'));
+
+            return false;
+        } catch (RuntimeException $exception) {
+            report($exception);
+            $this->addError($field, __('The system cannot store the file. Try again.'));
 
             return false;
         }

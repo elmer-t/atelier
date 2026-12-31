@@ -83,9 +83,10 @@ A self-contained HTML/CSS/JS showcase (mockup, prototype) uploaded as a zip, or 
 HTML file, and served from the sandbox as a bundle. Never calls the app back.
 
 **File artifact**:
-Any uploaded file (image, PDF, office document, zip, …) streamed to the browser as-is;
-Atelier never decodes its format. The browser renders it inline or downloads it. The only
-type of artifact that can be Creator only.
+Any uploaded file (image, PDF, office document, zip, …) streamed to the browser as it is
+stored; Atelier never decodes its format. An image loses its metadata before it is stored.
+The browser renders it inline or downloads it. The only type of artifact that can be
+Creator only.
 
 ### Presentation
 
@@ -109,7 +110,7 @@ _Avoid_: private (a project's Visibility), hidden
 
 **Cover**:
 The image artifact that stands for a project on the public index. Any placement will do.
-_Avoid_: thumbnail (Atelier makes none; the original image is served), header image
+_Avoid_: thumbnail (Atelier makes none; the image is served at its full size), header image
 
 **Public index**:
 The app's root page listing every active, public project. Private, archived and expired

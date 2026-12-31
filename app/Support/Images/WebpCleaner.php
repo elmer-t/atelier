@@ -6,11 +6,16 @@ namespace App\Support\Images;
  * WebP: a RIFF file, with chunks of type, length and data, filled up to an even length.
  * A frame of an animation is a chunk that has chunks of its own.
  *
+ * A part is a range (offset, length) and what comes in its place, null for the range itself.
+ *
  * @phpstan-type Chunk array{type: string, offset: int, length: int, size: int}
+ * @phpstan-type Part array{int, int, string|null}
  */
 class WebpCleaner implements ImageCleaner
 {
     private const HEADER_LENGTH = 12;
+
+    private const FEATURES_LENGTH = 10;
 
     private const FRAME_HEADER_LENGTH = 16;
 
@@ -44,31 +49,37 @@ class WebpCleaner implements ImageCleaner
         $parts = [];
 
         foreach ($chunks as $chunk) {
-            $parts[] = match (true) {
-                $chunk['type'] === 'VP8X' => [$chunk, $this->features($image, $chunk, $exif !== '')],
-                $chunk['type'] === 'ANMF' => [$chunk, $this->frame($image, $chunk)],
-                $chunk['type'] === 'EXIF' => [$chunk, $exif],
-                in_array($chunk['type'], [...self::KEPT, ...self::PICTURE], true) => [$chunk, null],
-                default => [$chunk, ''],
-            };
+            array_push($parts, ...match (true) {
+                $chunk['type'] === 'VP8X' => [$this->features($image, $chunk, $exif !== '')],
+                $chunk['type'] === 'ANMF' => $this->frame($image, $chunk),
+                $chunk['type'] === 'EXIF' => [[$chunk['offset'], $chunk['length'], $exif]],
+                in_array($chunk['type'], [...self::KEPT, ...self::PICTURE], true) => [[$chunk['offset'], $chunk['length'], null]],
+                default => [],
+            });
 
             if ($chunk['type'] === 'EXIF') {
                 $exif = '';
             }
         }
 
-        $size = array_sum(array_map(
-            fn (array $part): int => $part[1] === null ? $part[0]['length'] : strlen($part[1]),
+        $image->replace(0, self::HEADER_LENGTH, 'RIFF'.pack('V', 4 + $this->size($parts)).'WEBP');
+
+        foreach ($parts as [$offset, $length, $replacement]) {
+            $replacement === null
+                ? $image->keep($offset, $length)
+                : $image->replace($offset, $length, $replacement);
+        }
+    }
+
+    /**
+     * @param  list<Part>  $parts
+     */
+    private function size(array $parts): int
+    {
+        return array_sum(array_map(
+            fn (array $part): int => $part[2] === null ? $part[1] : strlen($part[2]),
             $parts,
         ));
-
-        $image->replace(0, self::HEADER_LENGTH, 'RIFF'.pack('V', $size + 4).'WEBP');
-
-        foreach ($parts as [$chunk, $replacement]) {
-            $replacement === null
-                ? $image->keep($chunk['offset'], $chunk['length'])
-                : $image->replace($chunk['offset'], $chunk['length'], $replacement);
-        }
     }
 
     /**
@@ -99,44 +110,43 @@ class WebpCleaner implements ImageCleaner
      * The first chunk, which announces what the file holds.
      *
      * @param  Chunk  $chunk
+     * @return Part
      */
-    private function features(ImageRewrite $image, array $chunk, bool $hasExif): string
+    private function features(ImageRewrite $image, array $chunk, bool $hasExif): array
     {
-        $bytes = $image->read($chunk['offset'], $chunk['length']);
-
-        if ($chunk['size'] < 10) {
+        if ($chunk['size'] < self::FEATURES_LENGTH) {
             throw new UnreadableImage('The WebP has a header that is too short.');
         }
 
-        $flags = ord($bytes[8]) & ~(self::EXIF_FLAG | self::XMP_FLAG);
-        $bytes[8] = chr($flags | ($hasExif ? self::EXIF_FLAG : 0));
+        $features = $image->read($chunk['offset'] + 8, self::FEATURES_LENGTH);
+        $flags = ord($features[0]) & ~(self::EXIF_FLAG | self::XMP_FLAG);
+        $features[0] = chr($flags | ($hasExif ? self::EXIF_FLAG : 0));
 
-        return $bytes;
+        return [$chunk['offset'], $chunk['length'], 'VP8X'.pack('V', self::FEATURES_LENGTH).$features];
     }
 
     /**
-     * A frame without the chunks that are not part of its picture. Null when it has none,
-     * so that the frame can be copied without reading it.
+     * A frame without the chunks that are not part of its picture.
      *
      * @param  Chunk  $frame
+     * @return list<Part>
      */
-    private function frame(ImageRewrite $image, array $frame): ?string
+    private function frame(ImageRewrite $image, array $frame): array
     {
-        $header = $image->read($frame['offset'] + 8, self::FRAME_HEADER_LENGTH);
-        $start = $frame['offset'] + 8 + self::FRAME_HEADER_LENGTH;
-        $chunks = $this->chunks($image, $start, $frame['offset'] + 8 + $frame['size']);
-        $picture = array_filter($chunks, fn (array $chunk): bool => in_array($chunk['type'], self::PICTURE, true));
+        $headerLength = 8 + self::FRAME_HEADER_LENGTH;
+        $chunks = $this->chunks($image, $frame['offset'] + $headerLength, $frame['offset'] + 8 + $frame['size']);
+        $picture = [];
 
-        if (count($picture) === count($chunks)) {
-            return null;
+        foreach ($chunks as $chunk) {
+            if (in_array($chunk['type'], self::PICTURE, true)) {
+                $picture[] = [$chunk['offset'], $chunk['length'], null];
+            }
         }
 
-        $content = $header.implode('', array_map(
-            fn (array $chunk): string => $image->read($chunk['offset'], $chunk['length']),
-            $picture,
-        ));
+        $header = 'ANMF'.pack('V', self::FRAME_HEADER_LENGTH + $this->size($picture))
+            .$image->read($frame['offset'] + 8, self::FRAME_HEADER_LENGTH);
 
-        return 'ANMF'.pack('V', strlen($content)).$content;
+        return [[$frame['offset'], $headerLength, $header], ...$picture];
     }
 
     /**
@@ -151,8 +161,7 @@ class WebpCleaner implements ImageCleaner
         }
 
         $exif = $image->read($chunk['offset'] + 8, min($chunk['size'], ExifOrientation::READ_LENGTH));
-        // Some programs put the name of the JPEG segment in front.
-        $orientation = ExifOrientation::only(str_starts_with($exif, "Exif\0\0") ? substr($exif, 6) : $exif);
+        $orientation = ExifOrientation::only($exif);
 
         return $orientation === '' ? '' : 'EXIF'.pack('V', strlen($orientation)).$orientation;
     }

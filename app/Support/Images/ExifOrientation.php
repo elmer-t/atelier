@@ -10,7 +10,10 @@ class ExifOrientation
 {
     private const TAG = 0x0112;
 
-    /** Enough of the data to reach the value; what follows is the bulk of the metadata. */
+    /** The name of the block in a JPEG. Some programs also write it in other formats. */
+    private const PREFIX = "Exif\0\0";
+
+    /** How much of a block to read: enough to reach the value. */
     public const READ_LENGTH = 65536;
 
     /**
@@ -19,7 +22,7 @@ class ExifOrientation
      */
     public static function only(string $exif): string
     {
-        $orientation = self::read($exif);
+        $orientation = self::read(str_starts_with($exif, self::PREFIX) ? substr($exif, strlen(self::PREFIX)) : $exif);
 
         return $orientation === null || $orientation < 2 || $orientation > 8
             ? ''

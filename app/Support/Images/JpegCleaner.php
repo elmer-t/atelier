@@ -12,6 +12,12 @@ class JpegCleaner implements ImageCleaner
 
     private const START_OF_SCAN = 0xDA;
 
+    /** Frame, compression tables, scan, number of lines and restart interval. */
+    private const PICTURE = [
+        0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF,
+        self::START_OF_SCAN, 0xDB, 0xDC, 0xDD,
+    ];
+
     private const JFIF = 0xE0;
 
     private const EXIF = 0xE1;
@@ -46,7 +52,8 @@ class JpegCleaner implements ImageCleaner
             $offset += $length;
 
             if ($marker === self::START_OF_SCAN) {
-                // In the picture, 0xFF is followed by 0 or by a restart marker.
+                // In the picture, 0xFF is followed by 0 or by a restart marker. A repeated
+                // 0xFF is filling in front of the next marker.
                 $end = $image->find('/\xFF[^\x00\xD0-\xD7\xFF]/', $offset);
                 $image->keep($offset, $end - $offset);
                 $offset = $end;
@@ -88,8 +95,7 @@ class JpegCleaner implements ImageCleaner
             throw new UnreadableImage('The JPEG has a segment that is too short.');
         }
 
-        // Frame, tables and scan: everything that describes the picture itself.
-        if ($marker < self::JFIF) {
+        if (in_array($marker, self::PICTURE, true)) {
             $image->keep($offset, $length);
 
             return;
@@ -112,7 +118,7 @@ class JpegCleaner implements ImageCleaner
 
     private function orientation(string $content): string
     {
-        $orientation = ExifOrientation::only(substr($content, 6));
+        $orientation = ExifOrientation::only($content);
 
         return $orientation === '' ? '' : "Exif\0\0".$orientation;
     }

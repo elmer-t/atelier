@@ -38,7 +38,14 @@ class GifCleaner implements ImageCleaner
         $image->keep(0, $offset);
         $hasPicture = false;
 
-        while (($block = $image->readNumber($offset, 1)) !== self::END) {
+        // Some programs leave out the end byte, or write a 0 too many. Browsers accept both.
+        while ($offset < $image->size && ($block = $image->readNumber($offset, 1)) !== self::END) {
+            if ($block === 0) {
+                $offset++;
+
+                continue;
+            }
+
             $end = match ($block) {
                 self::IMAGE => $this->endOfImage($image, $offset),
                 self::EXTENSION => $this->endOfPieces($image, $offset + 2),
@@ -57,7 +64,7 @@ class GifCleaner implements ImageCleaner
             throw new UnreadableImage('The GIF has no picture.');
         }
 
-        $image->keep($offset, 1);
+        $image->replace($offset, min(1, $image->size - $offset), chr(self::END));
     }
 
     private function isKeptExtension(ImageRewrite $image, int $offset): bool
