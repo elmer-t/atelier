@@ -9,7 +9,7 @@ it('resolves the header image url when the header artifact is an image', functio
     $project->forceFill(['header_artifact_id' => $cover->id])->save();
 
     expect($project->refresh()->headerImageUrl())
-        ->toBe(route('project.artifact.file', [$project, $cover]));
+        ->toBe(route('project.cover', $project));
 });
 
 it('has no header image url when the header artifact is not an image', function () {
@@ -33,7 +33,7 @@ it('renders the cover image on the public index when set', function () {
 
     $this->get(route('home'))
         ->assertOk()
-        ->assertSee(route('project.artifact.file', [$project, $cover]), escape: false);
+        ->assertSee(route('project.cover', $project), escape: false);
 });
 
 it('falls back to the generated cover when no header image is set', function () {
@@ -42,7 +42,7 @@ it('falls back to the generated cover when no header image is set', function () 
     $this->get(route('home'))
         ->assertOk()
         ->assertSee('Bare Project')
-        ->assertDontSee('/file', escape: false);
+        ->assertDontSee('/cover', escape: false);
 });
 
 it('nulls the header reference when the cover artifact is deleted', function () {

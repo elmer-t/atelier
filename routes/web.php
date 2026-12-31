@@ -49,6 +49,7 @@ Route::prefix('p/{project:slug}')->group(function () {
     // Gated content: archived => 404, private => requires session.
     Route::middleware('project.accessible')->group(function () {
         Route::get('/', [ProjectViewController::class, 'show'])->name('project.show');
+        Route::get('cover', [ArtifactFileController::class, 'cover'])->name('project.cover');
         Route::get('a/{artifact}', [ProjectViewController::class, 'show'])
             ->scopeBindings()
             ->name('project.artifact');

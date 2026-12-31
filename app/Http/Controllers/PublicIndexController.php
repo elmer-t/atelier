@@ -17,7 +17,7 @@ class PublicIndexController extends Controller
         $projects = Project::query()
             ->reachable()
             ->where('visibility', ProjectVisibility::Public)
-            ->withCount('artifacts')
+            ->withCount('sharedArtifacts as artifacts_count')
             ->with('headerArtifact')
             ->latest()
             ->get();

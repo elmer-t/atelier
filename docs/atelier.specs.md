@@ -15,14 +15,14 @@ Atelier is a single-operator web application for presenting in-progress concepts
 
 - **Markdown** — specs, design briefs, written documentation. Rendered server-side.
 - **HTML** — rich, self-contained HTML/CSS/JS showcases (mockups, prototypes). Served with full fidelity inside a sandbox.
-- **File** — any uploaded file (image, PDF, office document, zip, …). Browser-renderable files (images, PDFs) open in the viewer; the rest are downloads. A `placement` flag decides which, defaulting from the file's MIME type.
+- **File** — any uploaded file (image, PDF, office document, zip, …). Browser-renderable files (images, PDFs) open in the viewer; the rest are downloads. A `placement` flag decides which, defaulting from the file's MIME type. The Creator can also keep a file to the admin area.
 
 Projects are viewed via a shareable link. Access is controlled per project by a password (private) or open (public). This is a **presentation tool**, not a collaboration or client-account platform — link recipients never log in.
 
 ### Explicitly out of scope (v1)
 - Client accounts / recipient logins.
 - Multi-tenancy / hosting for other operators. (Each operator runs their own installation.)
-- Per-artifact access control (visibility is per-project only).
+- Per-artifact access control for markdown and HTML, or per Client (visibility is per-project; the one exception is a file with the `creator_only` placement, §5.4).
 - In-app editing of HTML bundles (re-upload only).
 - Content versioning / history (uploads replace).
 - Link expiry.
@@ -59,7 +59,7 @@ Projects are viewed via a shareable link. Access is controlled per project by a 
 - `id`, `project_id`
 - `title`
 - `type` — enum: `markdown` | `html` | `file`. Fixes the storage pipeline, the serving origin, and how the artifact renders (§5, §7).
-- `placement` — enum: `stage` | `download`, nullable. Only meaningful for `file` artifacts; `null` for markdown/html (which always stage). `stage` = renders in the viewer and appears in the sidebar; `download` = downloads-list only. Defaulted from MIME on upload (images, PDFs, text → `stage`; everything else → `download`), operator-overridable.
+- `placement` — enum: `stage` | `download` | `creator_only`, nullable. Only meaningful for `file` artifacts; `null` for markdown/html (which always stage). `stage` = renders in the viewer and appears in the sidebar; `download` = downloads-list only; `creator_only` = admin area only. A new upload takes its default from the MIME type (images, PDFs, text → `stage`; everything else → `download`), operator-overridable; a re-upload keeps the placement.
 - `sort_order` — integer, manually set. All artifacts share one ordered list per project.
 - For `markdown`: `body` (text) — the raw markdown, stored in DB. Associated uploaded images stored on disk, referenced relatively (see §5.2).
 - For `html`: `bundle_path` + `entry_file` — the unpacked HTML bundle directory in sandbox storage and its entry point (see §6). No body in DB.
@@ -102,7 +102,8 @@ App-origin artifacts (markdown, files) are always streamed through the app, so t
 - **`public`** — **fully open**. No password anywhere. The project is:
   - viewable by anyone with the link, no prompt, AND
   - **listed on a public index page** at the app root (see §7.3).
-  - There is no half-public state: a public project's app content, files, downloads, and mockups are all open.
+  - Its app content, files, downloads, and mockups are all open. The one exception is a Creator only file (below).
+- **Creator only files** — whatever the project's visibility, a `file` artifact with `placement = creator_only` is not there for anyone outside the admin area: it is in no list or count, and its stage, file and download addresses return 404, to a signed-in Creator too. Agents do not see it either. The Creator opens it from the admin area. If it is the project's cover, the picture is served from the cover's address (§7.3).
 
 ### 4.3 Session handling
 - Password entry sets a per-project session flag (e.g. keyed by project id in the session store).
@@ -138,9 +139,10 @@ The artifact *concept* is unified, but each type has a **distinct storage pipeli
 ### 5.4 File artifacts
 - **Upload = the file itself.** Admin uploads any file; it is stored under app storage (see §8) with its original filename, MIME type and size recorded.
 - **The app never decodes formats.** Serving is format-agnostic: the file is streamed through the app (gated by the project session) with its stored `Content-Type`. Rendering is the **browser's** job — modern browsers render images and PDFs (and some office formats) inline and fall back to downloading anything they can't. This is why there is no per-format code and no `image`/`pdf`/`office` artifact subtypes.
-- **`placement`** decides where the file surfaces (§7.1): `stage` files render in the viewer (inline, with a download button); `download` files appear only in the downloads list. Default inferred from MIME on upload, operator-overridable.
+- **`placement`** decides where the file surfaces (§7.1): `stage` files render in the viewer (inline, with a download button); `download` files appear only in the downloads list; `creator_only` files appear only in the admin area. The default for a new upload is inferred from its MIME type, operator-overridable.
 - **Two dispositions, one file:** stage rendering requests the file with `Content-Disposition: inline`; the download action requests it with `attachment`. Both go through the same gated controller.
-- **Editing = re-upload** (replaces the stored file) and/or change title/placement.
+- **Editing = re-upload** (replaces the stored file) and/or change title/placement. A re-upload keeps the placement, so it never publishes a Creator only file.
+- **Comments stay with the file.** While a file is Creator only or a download, its rail is closed: nobody can read, post or resolve there, and its Replies do not raise the reply banner. The Creator still sees its Comments in the admin area. They are back when the file returns to the stage.
 
 ---
 
@@ -181,7 +183,7 @@ If confidential HTML is ever required: generate short-lived **signed/expiring if
   - html → iframe in the stage (sandbox origin).
   - file (stage) → browser-native inline render (image `<img>`, PDF/office `<iframe>`), streamed inline from the app origin, with a per-item download button. If the browser can't render the type, it falls back to downloading.
 - **Downloads section:** separate from the sidebar. Lists `file` artifacts with `placement = download`. These do not "open in the stage" — they download.
-- Keep the sidebar and downloads list visually/functionally separate (do not merge into one list). The split is now driven by `placement`, not by separate entities. A download-only file is never reachable via the stage route.
+- Keep the sidebar and downloads list visually/functionally separate (do not merge into one list). The split is now driven by `placement`, not by separate entities. A download-only file is never reachable via the stage route. A Creator only file is in neither list.
 - **Stage bar:** a fixed strip above the three columns, divided into the same three columns. Carries the link back to the index, the project and current artifact titles, a toggle for each side panel, focus mode (both panels away at once), and the light/dark/system appearance choice. Panel state is remembered on the device, so it survives navigating between artifacts. Shortcuts: `[` pages, `]` feedback, `F` focus, `Esc` leaves focus.
 
 ### 7.2 Access flow
@@ -190,7 +192,8 @@ If confidential HTML is ever required: generate short-lived **signed/expiring if
 
 ### 7.3 Public index
 - A public index page at the app root (`atelier.example.com`) lists **all `public` projects** whose link works (archived and expired projects are not listed; see §9).
-- Each entry links to that project's view.
+- Each entry links to that project's view, with its cover and the number of its artifacts (Creator only files not counted).
+- The cover is an image artifact the Creator picks, of any placement, served unchanged from `p/{slug}/cover` under the project's access rules. The address stays the same when the cover changes, and the original filename is not sent.
 - Private projects never appear on the index.
 
 ---
@@ -205,7 +208,7 @@ Behind Laravel auth (admin login). Multiple admin users supported.
 - **Manage artifacts** within a project (one unified manager, one ordered list):
   - add markdown artifact (paste/upload `.md` + optional images), edit body in place.
   - add HTML artifact (upload zip or HTML file → write to sandbox), re-upload to replace.
-  - add file artifact (upload any file); choose `placement` (defaulted from MIME), re-upload to replace.
+  - add file artifact (upload any file); choose `placement` (defaulted from MIME), re-upload to replace (keeps the placement).
   - set/reorder `sort_order` (manual ordering across all types).
   - delete artifact (purges its on-disk files).
 - **Comment moderation** — the Creator edits or deletes any Comment, from one page that lists the Comments of all projects (`admin/comments`, archived and expired projects included), from a User's page and from the feedback rail. A Comment edited by someone other than its author says so to everyone who can see it; the previous text is not kept. Deleting a root Comment deletes its Thread. Both carry through to the copies in the notification bell.
@@ -232,7 +235,7 @@ Behind Laravel auth (admin login). Multiple admin users supported.
 - [ ] HTML bundles are served **only** from the sandbox origin, never from the app origin.
 - [ ] Sandbox vhost runs **no** application code (static only).
 - [ ] App origin never links directly to raw uploaded files that bypass access checks (file artifacts — inline previews and downloads — streamed through a controller that checks the project session/visibility).
-- [ ] The file controller serves only `file`-type artifacts scoped to the project in the URL; it never serves a foreign project's artifact.
+- [ ] The file controller serves only `file`-type artifacts scoped to the project in the URL; it never serves a foreign project's artifact, and serves a Creator only file only to the admin area or as the project's cover.
 - [ ] No directory indexing (`Options -Indexes`) on any vhost, especially sandbox.
 - [ ] Markdown-rendered output is sanitized before serving.
 - [ ] Zip unpacking strips symlinks and rejects path-traversal (`../`) entries.

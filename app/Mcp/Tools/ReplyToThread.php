@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\AgentAbilities;
+use App\Models\Artifact;
 use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -33,7 +34,10 @@ class ReplyToThread extends AgentTool
     {
         $request->validate(['body' => 'required|string|max:5000']);
 
-        $root = Comment::query()->roots()->find((int) $request->get('thread'));
+        $root = Comment::query()
+            ->roots()
+            ->whereIn('artifact_id', Artifact::query()->shared()->select('id'))
+            ->find((int) $request->get('thread'));
 
         if ($root === null) {
             return Response::error('Thread not found.');

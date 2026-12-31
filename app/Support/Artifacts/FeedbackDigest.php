@@ -44,7 +44,7 @@ class FeedbackDigest
             Comment::query()
                 ->roots()
                 ->whereNull('resolved_at')
-                ->whereHas('artifact', fn ($query) => $query->where('project_id', $project->id))
+                ->whereIn('artifact_id', $project->sharedArtifacts()->select('id'))
                 ->with(['author', 'artifact', 'replies.author'])
                 ->orderBy('id')
                 ->get()

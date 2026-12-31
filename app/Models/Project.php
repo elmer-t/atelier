@@ -87,6 +87,16 @@ class Project extends Model
     }
 
     /**
+     * The artifacts that Clients and Agents may know about ({@see Artifact::scopeShared()}).
+     *
+     * @return HasMany<Artifact, $this>
+     */
+    public function sharedArtifacts(): HasMany
+    {
+        return $this->artifacts()->shared();
+    }
+
+    /**
      * @return Collection<int, int>
      */
     protected function commentIdsDeletedWithThis(): Collection
@@ -109,17 +119,21 @@ class Project extends Model
     }
 
     /**
-     * The public URL of this project's cover image, or null when it has no header
-     * artifact or the chosen artifact is not an image. Callers render the gradient
-     * monogram fallback on null.
+     * The image in use as this project's cover: the chosen artifact, if it is an image.
+     */
+    public function coverImage(): ?Artifact
+    {
+        return $this->headerArtifact?->isImage() ? $this->headerArtifact : null;
+    }
+
+    /**
+     * The public URL of this project's cover image, or null when it has none. Callers
+     * render the gradient monogram fallback on null. The cover has an address of its own,
+     * so that a Creator only image can be the cover and still be closed everywhere else.
      */
     public function headerImageUrl(): ?string
     {
-        if ($this->headerArtifact === null || ! $this->headerArtifact->isImage()) {
-            return null;
-        }
-
-        return route('project.artifact.file', [$this, $this->headerArtifact]);
+        return $this->coverImage() === null ? null : route('project.cover', $this);
     }
 
     public function isPrivate(): bool

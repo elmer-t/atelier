@@ -84,7 +84,8 @@ HTML file, and served from the sandbox as a bundle. Never calls the app back.
 
 **File artifact**:
 Any uploaded file (image, PDF, office document, zip, …) streamed to the browser as-is;
-Atelier never decodes its format. The browser renders it inline or downloads it.
+Atelier never decodes its format. The browser renders it inline or downloads it. The only
+type of artifact that can be Creator only.
 
 ### Presentation
 
@@ -94,12 +95,21 @@ for file artifacts that open there. Markdown and HTML artifacts always stage.
 _Avoid_: viewer (too generic; the audience is the Client), canvas
 
 **Placement**:
-For a file artifact, whether it belongs on the stage or in downloads. Markdown and HTML artifacts
-carry no placement — they always stage.
+For a file artifact, whether it belongs on the stage, in downloads or in the admin area only
+(_Creator only_). Markdown and HTML artifacts carry no placement — they always stage.
 
 **Download**:
 A file artifact that only downloads and never opens on the stage; surfaced in the project's
 separate downloads list.
+
+**Creator only**:
+The placement of a file artifact that exists in the admin area and nowhere else: Clients and
+Agents do not see it. Its picture is public in one case, when it is the project's Cover.
+_Avoid_: private (a project's Visibility), hidden
+
+**Cover**:
+The image artifact that stands for a project on the public index. Any placement will do.
+_Avoid_: thumbnail (Atelier makes none; the original image is served), header image
 
 **Public index**:
 The app's root page listing every active, public project. Private, archived and expired
@@ -191,7 +201,7 @@ paths can't be derived from the shareable link.
 
 **Visibility**:
 Whether a project is _private_ (password-gated) or _public_ (open to anyone with the link and
-listed on the public index). There is no half-public state.
+listed on the public index). It covers all artifacts of the project except Creator only files.
 
 **Status**:
 Whether a project is _active_ (reachable) or _archived_ (hard-disabled — every route,

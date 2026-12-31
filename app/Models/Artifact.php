@@ -8,6 +8,7 @@ use App\Enums\ArtifactPlacement;
 use App\Enums\ArtifactType;
 use Database\Factories\ArtifactFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -150,6 +151,26 @@ class Artifact extends Model
     public function showsInStage(): bool
     {
         return ! $this->isFile() || $this->placement === ArtifactPlacement::Stage;
+    }
+
+    /**
+     * Whether only Creators may see this file (#52).
+     */
+    public function isCreatorOnly(): bool
+    {
+        return $this->isFile() && $this->placement === ArtifactPlacement::CreatorOnly;
+    }
+
+    /**
+     * The artifacts that Clients and Agents may know about: all but the Creator only files.
+     *
+     * @param  Builder<Artifact>  $query
+     */
+    public function scopeShared(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereNull('placement')
+            ->orWhere('placement', '!=', ArtifactPlacement::CreatorOnly));
     }
 
     /**

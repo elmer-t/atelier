@@ -15,7 +15,30 @@ class ArtifactFileController extends Controller
      */
     public function show(Project $project, Artifact $artifact): StreamedResponse
     {
+        abort_if($artifact->isCreatorOnly(), 404);
+
         return $this->stream($artifact, inline: true);
+    }
+
+    /**
+     * The same for the admin area, where the Creator may open any file.
+     */
+    public function preview(Project $project, Artifact $artifact): StreamedResponse
+    {
+        return $this->stream($artifact, inline: true);
+    }
+
+    /**
+     * Stream the project's cover, whatever the placement of the image. The original
+     * filename stays out of the response: it can say more than the picture does.
+     */
+    public function cover(Project $project): StreamedResponse
+    {
+        $image = $project->coverImage();
+
+        abort_if($image === null, 404);
+
+        return $this->stream($image, inline: true, filename: 'cover');
     }
 
     /**
@@ -23,6 +46,8 @@ class ArtifactFileController extends Controller
      */
     public function download(Project $project, Artifact $artifact): StreamedResponse
     {
+        abort_if($artifact->isCreatorOnly(), 404);
+
         return $this->stream($artifact, inline: false);
     }
 
@@ -31,10 +56,11 @@ class ArtifactFileController extends Controller
      * (applied via route middleware) are enforced — files are never linked
      * directly from a public path. See docs/atelier.specs.md §10.
      */
-    private function stream(Artifact $artifact, bool $inline): StreamedResponse
+    private function stream(Artifact $artifact, bool $inline, ?string $filename = null): StreamedResponse
     {
         abort_unless($artifact->isFile(), 404);
 
+        $filename ??= $artifact->original_filename;
         $disk = Storage::disk('local');
 
         abort_unless(filled($artifact->stored_path) && $disk->exists($artifact->stored_path), 404);
@@ -46,11 +72,11 @@ class ArtifactFileController extends Controller
         if ($inline) {
             return $disk->response(
                 $artifact->stored_path,
-                $artifact->original_filename,
+                $filename,
                 $noSniff + (filled($artifact->mime_type) ? ['Content-Type' => $artifact->mime_type] : []),
             );
         }
 
-        return $disk->download($artifact->stored_path, $artifact->original_filename, $noSniff);
+        return $disk->download($artifact->stored_path, $filename, $noSniff);
     }
 }

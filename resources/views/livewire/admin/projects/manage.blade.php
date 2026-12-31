@@ -120,10 +120,11 @@
             <div class="grid items-start gap-4 sm:grid-cols-2">
                 <flux:input wire:model="title" label="Title" />
 
-                <flux:select wire:model.live="headerArtifactId" label="Cover image">
+                <flux:select wire:model.live="headerArtifactId" label="Cover image"
+                    description:trailing="Visitors can see this image, also when the file is Creator only.">
                     <flux:select.option value="">Generated cover</flux:select.option>
                     @foreach ($this->imageArtifacts as $artifact)
-                        <flux:select.option value="{{ $artifact->id }}">{{ $artifact->title }}</flux:select.option>
+                        <flux:select.option value="{{ $artifact->id }}">{{ $artifact->title }}{{ $artifact->isCreatorOnly() ? ' (creator only)' : '' }}</flux:select.option>
                     @endforeach
                 </flux:select>
 

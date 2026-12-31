@@ -174,6 +174,7 @@ class Manage extends Component
         $this->project->refresh();
 
         $this->modal('project-settings')->close();
+        $this->dispatch('project-settings-saved');
 
         Flux::toast(variant: 'success', text: __('Settings saved.'));
     }

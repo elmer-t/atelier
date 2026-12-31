@@ -106,6 +106,15 @@ class ArtifactComments extends Component
     }
 
     /**
+     * The rail belongs to an Artifact on the stage. A page that was open when its file
+     * became Creator only, or a Download, gets the 404 the page itself now gives (#52).
+     */
+    public function booted(): void
+    {
+        abort_unless($this->artifact->showsInStage(), 404);
+    }
+
+    /**
      * The Threads on this Artifact — anchored roots, each with its flat replies.
      *
      * @return Collection<int, Comment>

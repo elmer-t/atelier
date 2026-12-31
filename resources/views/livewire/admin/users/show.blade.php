@@ -80,11 +80,11 @@
 
                 <div wire:key="comment-{{ $comment->id }}" class="px-4 py-3">
                     <div class="mb-1 flex items-center gap-2 text-xs text-zinc-400">
-                        @if ($project->isHardDisabled())
+                        @if (($feedbackUrl = $comment->artifact->feedbackUrl()) === null)
                             <span>{{ $project->title }} · {{ $comment->artifact->title }}</span>
                             <flux:badge size="sm" color="amber">Project unavailable</flux:badge>
                         @else
-                            <a href="{{ route('project.artifact', ['project' => $project, 'artifact' => $comment->artifact]) }}"
+                            <a href="{{ $feedbackUrl }}"
                                 class="truncate hover:underline">
                                 {{ $project->title }} · {{ $comment->artifact->title }}
                             </a>
