@@ -173,3 +173,15 @@ it('invalidates the viewer session when the password is rotated', function () {
 
     $this->get(route('project.show', $project))->assertRedirect(route('project.gate', $project));
 });
+
+it('lists only projects whose link still opens on the public index', function (string $view) {
+    Project::factory()->public()->expired()->create(['title' => 'Expired Showcase']);
+    Project::factory()->public()->expiresAt(now()->addDay())->create(['title' => 'Expiring Showcase']);
+    Project::factory()->public()->create(['title' => 'Lasting Showcase']);
+
+    $this->get(route('home', ['view' => $view]))
+        ->assertOk()
+        ->assertDontSee('Expired Showcase')
+        ->assertSee('Expiring Showcase')
+        ->assertSee('Lasting Showcase');
+})->with(['grid', 'list']);

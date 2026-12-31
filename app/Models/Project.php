@@ -7,6 +7,7 @@ use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -157,6 +158,20 @@ class Project extends Model
     public function isHardDisabled(): bool
     {
         return $this->isArchived() || $this->isExpired();
+    }
+
+    /**
+     * The projects whose public links work: the query form of not being
+     * {@see isHardDisabled()}. The two change together.
+     *
+     * @param  Builder<Project>  $query
+     */
+    public function scopeReachable(Builder $query): void
+    {
+        $query->where('status', ProjectStatus::Active)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('expires_at')
+                ->orWhere('expires_at', '>=', now()));
     }
 
     /**

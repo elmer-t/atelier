@@ -189,7 +189,7 @@ If confidential HTML is ever required: generate short-lived **signed/expiring if
 - Link → if `public`: straight to project view.
 
 ### 7.3 Public index
-- A public index page at the app root (`atelier.example.com`) lists **all `public` projects** (that are also `active` — archived projects are not listed; see §9).
+- A public index page at the app root (`atelier.example.com`) lists **all `public` projects** whose link works (archived and expired projects are not listed; see §9).
 - Each entry links to that project's view.
 - Private projects never appear on the index.
 

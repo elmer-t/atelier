@@ -102,8 +102,8 @@ A file artifact that only downloads and never opens on the stage; surfaced in th
 separate downloads list.
 
 **Public index**:
-The app's root page listing every active, public project. Private and archived projects
-never appear.
+The app's root page listing every active, public project. Private, archived and expired
+projects never appear.
 
 ### Feedback
 
