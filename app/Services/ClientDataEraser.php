@@ -9,9 +9,9 @@ use RuntimeException;
 /**
  * Fulfils a data-subject erasure request (GDPR Art. 17) for a passwordless Client
  * (ADR-0003). The Client's identifying fields are anonymised and the bodies of the
- * comments they authored are redacted, in the Comments and in the copies the bell keeps, while every Comment row — and so the Thread
- * structure, replies and resolution state — is preserved. Only Client Users are
- * erasable this way; refusing Creators/Agents guards the operator's own account.
+ * comments they authored are redacted, in the Comments and in the copies the bell keeps,
+ * while every Comment row — and so the Thread structure, replies and resolution state — is
+ * preserved. Only Client Users are erasable this way; refusing Creators/Agents guards the operator's own account.
  */
 class ClientDataEraser
 {

@@ -26,7 +26,8 @@ use NotificationChannels\WebPush\WebPushMessage;
  * triggered it. Needs a running queue worker (see the deployment README).
  *
  * A Comment can be deleted while this waits in the queue. There is nothing left to tell
- * then, so the job is dropped rather than recorded as failed (#50).
+ * then, so the job is dropped rather than recorded as failed (#50). The artifact can leave
+ * the stage in the same time: see shouldSend().
  */
 #[DeleteWhenMissingModels]
 class ReplyOnYourThread extends Notification implements ShouldQueue
@@ -45,6 +46,15 @@ class ReplyOnYourThread extends Notification implements ShouldQueue
         }
 
         return [];
+    }
+
+    /**
+     * Asked again when the queued push goes out. A file that became Creator only or a
+     * Download since the Reply has no rail to read it in, and its text is not to leave (#52).
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $this->reply->artifact->showsInStage();
     }
 
     /**

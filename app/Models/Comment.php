@@ -130,6 +130,16 @@ class Comment extends Model
             ->orWhereHas('parent', fn (Builder $parent) => $parent->whereNull('resolved_at', not: $resolved)));
     }
 
+    /**
+     * Comments on artifacts that Clients and Agents may know about.
+     *
+     * @param  Builder<Comment>  $query
+     */
+    public function scopeOnSharedArtifacts(Builder $query): void
+    {
+        $query->whereIn('artifact_id', Artifact::query()->shared()->select('id'));
+    }
+
     public function isRoot(): bool
     {
         return $this->parent_id === null;
@@ -160,7 +170,8 @@ class Comment extends Model
 
     /**
      * How an edited Comment is marked. It names the editor when that is not the author:
-     * without it, the author's name would stand above words they did not write.
+     * without it, the author's name would stand above words they did not write. Once the
+     * editor's User is deleted, there is no name left to give.
      */
     public function editedLabel(): string
     {

@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\AgentAbilities;
-use App\Models\Artifact;
 use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -36,7 +35,7 @@ class ReplyToThread extends AgentTool
 
         $root = Comment::query()
             ->roots()
-            ->whereIn('artifact_id', Artifact::query()->shared()->select('id'))
+            ->onSharedArtifacts()
             ->find((int) $request->get('thread'));
 
         if ($root === null) {

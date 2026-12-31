@@ -76,7 +76,7 @@ class NotificationBell extends Component
 
     /**
      * Mark one notification read and go to the artifact it points at, or to the project's
-     * admin page when the artifact does not open on the stage. A signed-in Creator skips
+     * admin page when the artifact or the project cannot be opened. A signed-in Creator skips
      * the password gate (EnsureProjectAccessible), so this lands even on a private
      * project. A notification whose artifact or project has since been deleted still
      * clears — it just refreshes in place instead of navigating.
@@ -98,7 +98,7 @@ class NotificationBell extends Component
             return null;
         }
 
-        return $this->redirect($artifact->feedbackUrl() ?? route('admin.projects.manage', $artifact->project));
+        return $this->redirect($artifact->notificationUrl());
     }
 
     /**

@@ -1,4 +1,4 @@
-{{-- Shown to everyone who can see the Comment, so an edit never passes for the author's own words. --}}
+{{-- Shown to everyone who can see the Comment — see Comment::editedLabel(). --}}
 @props(['comment'])
 
 @if ($comment->isEdited())

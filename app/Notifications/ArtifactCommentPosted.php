@@ -69,17 +69,17 @@ class ArtifactCommentPosted extends Notification implements ShouldQueue
                 'project' => $project->title,
             ]))
             ->line($this->comment->body)
-            ->action(__('View project'), route('project.artifact', [$project, $artifact]));
+            ->action(__('View project'), $artifact->notificationUrl());
     }
 
     /**
-     * The browser push a subscribed Creator gets. Clicking it opens the artifact,
-     * which the service worker reads off `data.url`.
+     * The browser push a subscribed Creator gets. Clicking it opens the artifact
+     * or, when that is not on the stage, the project's admin page. The service worker
+     * reads the address off `data.url`.
      */
     public function toWebPush(object $notifiable, self $notification): WebPushMessage
     {
         $artifact = $this->comment->artifact;
-        $project = $artifact->project;
         $verb = $this->comment->isReply() ? __('replied on') : __('commented on');
 
         return (new WebPushMessage)
@@ -89,7 +89,7 @@ class ArtifactCommentPosted extends Notification implements ShouldQueue
                 'title' => $artifact->title,
             ]))
             ->body($this->comment->body)
-            ->data(['url' => route('project.artifact', [$project, $artifact])]);
+            ->data(['url' => $artifact->notificationUrl()]);
     }
 
     /**

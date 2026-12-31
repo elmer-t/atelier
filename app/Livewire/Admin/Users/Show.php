@@ -20,9 +20,9 @@ use Livewire\Component;
  * to edit someone else's name or email here; a Creator edits their own under Settings.
  *
  * Their Comments can be edited and deleted here as on the Comments page (#50), and each
- * one links out to the artifact it was left on. A signed-in Creator skips the project password
- * gate ({@see EnsureProjectAccessible}), so those links land on the artifact rather
- * than bouncing to the unlock screen.
+ * one links to where its feedback can be read (`Artifact::feedbackUrl()`). A signed-in
+ * Creator skips the project password gate ({@see EnsureProjectAccessible}), so a link to
+ * the stage does not bounce to the unlock screen.
  */
 #[Title('User')]
 class Show extends Component

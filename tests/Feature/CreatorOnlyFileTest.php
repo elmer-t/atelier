@@ -22,10 +22,12 @@ use App\Models\Comment;
 use App\Models\Project;
 use App\Models\User;
 use App\Notifications\ArtifactCommentPosted;
+use App\Notifications\ReplyOnYourThread;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
+use NotificationChannels\WebPush\WebPushChannel;
 
 /*
  * A Creator only file is seen by Creators alone (#52). The one way out is deliberate: as
@@ -336,4 +338,40 @@ it('puts a project with only Creator only files under needs content', function (
     $dashboard = Livewire::test(Dashboard::class);
     expect($dashboard->get('needsContent'))->toBeEmpty()
         ->and($dashboard->get('readyToShare')->pluck('id')->all())->toBe([$this->project->id]);
+});
+
+it('does not publish the file from an edit form that was opened before the change', function () {
+    $file = storedImage($this->project, 'Photo', ArtifactPlacement::Stage);
+    $form = Livewire::actingAs($this->creator)->test(ArtifactsManager::class, ['project' => $this->project])
+        ->call('startEdit', $file->id);
+
+    $file->update(['placement' => ArtifactPlacement::CreatorOnly]);
+    $form->set('artifactTitle', 'New title')->call('save')->assertHasNoErrors();
+
+    expect($file->fresh())
+        ->title->toBe('New title')
+        ->placement->toBe(ArtifactPlacement::CreatorOnly);
+});
+
+it('does not push a Reply that was still in the queue when the file left the stage', function () {
+    $client = User::factory()->client()->create();
+    $file = storedImage($this->project, 'Photo', ArtifactPlacement::Stage);
+    $thread = Comment::factory()->for($file)->for($client, 'author')->create();
+    $push = new ReplyOnYourThread(Comment::factory()->replyTo($thread)->create());
+
+    expect($push->shouldSend($client, WebPushChannel::class))->toBeTrue();
+
+    $file->update(['placement' => ArtifactPlacement::CreatorOnly]);
+    $queued = unserialize(serialize($push));
+
+    expect($queued->shouldSend($client, WebPushChannel::class))->toBeFalse();
+});
+
+it('links the email and the push to a Creator to a page that opens', function () {
+    $file = storedImage($this->project, 'Photo', ArtifactPlacement::CreatorOnly);
+    $notification = new ArtifactCommentPosted(Comment::factory()->for($file)->create());
+    $target = route('admin.projects.manage', $this->project);
+
+    expect($notification->toMail($this->creator)->actionUrl)->toBe($target)
+        ->and($notification->toWebPush($this->creator, $notification)->toArray()['data']['url'])->toBe($target);
 });

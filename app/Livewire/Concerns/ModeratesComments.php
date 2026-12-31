@@ -74,7 +74,7 @@ trait ModeratesComments
     }
 
     /**
-     * What any Comment's text must satisfy, whether it is being written or edited.
+     * What a Comment's text must satisfy on a page, whether it is being written or edited.
      *
      * @return list<string>
      */

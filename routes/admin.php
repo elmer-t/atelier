@@ -15,9 +15,9 @@ Route::middleware(['auth', 'verified', 'creator'])->prefix('admin')->group(funct
     Route::livewire('projects', ProjectsIndex::class)->name('admin.projects');
     Route::livewire('projects/{project}', ProjectsManage::class)->name('admin.projects.manage');
 
-    // Creator-side preview of a file artifact: the cover thumbnail on the manage
-    // screen, and the only way to open a Creator only file. The public equivalents
-    // answer 404 for one, to a Creator too.
+    // Creator-side preview of a file artifact: the Cover on the manage screen, and
+    // the only way to open a Creator only file. The public equivalents answer 404
+    // for one, to a Creator too.
     Route::get('projects/{project}/artifacts/{artifact}/preview', [ArtifactFileController::class, 'preview'])
         ->scopeBindings()
         ->name('admin.projects.artifact-preview');

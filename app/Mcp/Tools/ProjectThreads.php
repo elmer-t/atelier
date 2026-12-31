@@ -40,7 +40,8 @@ class ProjectThreads extends AgentTool
 
         $threads = Comment::query()
             ->roots()
-            ->whereIn('artifact_id', $project->sharedArtifacts()->select('id'))
+            ->onSharedArtifacts()
+            ->whereRelation('artifact', 'project_id', $project->id)
             ->with(['author', 'artifact', 'replies.author'])
             ->orderBy('id')
             ->get()

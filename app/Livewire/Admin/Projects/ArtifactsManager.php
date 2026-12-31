@@ -16,6 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -48,6 +49,10 @@ class ArtifactsManager extends Component
     public string $entryFile = '';
 
     public string $placement = 'stage';
+
+    /** The placement the edit form opened with, to tell a change from a leftover. */
+    #[Locked]
+    public string $openedPlacement = 'stage';
 
     public ?TemporaryUploadedFile $mdFile = null;
 
@@ -214,6 +219,7 @@ class ArtifactsManager extends Component
         $this->body = (string) $artifact->body;
         $this->entryFile = (string) $artifact->entry_file;
         $this->placement = ($artifact->placement ?? ArtifactPlacement::Stage)->value;
+        $this->openedPlacement = $this->placement;
         $this->showForm = true;
     }
 
@@ -229,7 +235,7 @@ class ArtifactsManager extends Component
     }
 
     /**
-     * Default a new upload's placement from its MIME type. The operator can still override
+     * Default a new upload's placement from its MIME type. The Creator can still override
      * the toggle afterwards. A replacement keeps the placement of the file it replaces, and
      * Creator only is never undone here: either would publish a file unasked (#52).
      */
@@ -440,8 +446,13 @@ class ArtifactsManager extends Component
         $artifact->fill([
             'title' => $this->artifactTitle,
             'type' => ArtifactType::File,
-            'placement' => ArtifactPlacement::from($this->placement),
         ]);
+
+        // A form left open since before the file became Creator only must not publish it
+        // again with an edit of the title (#52).
+        if ($creating || $this->placement !== $this->openedPlacement) {
+            $artifact->placement = ArtifactPlacement::from($this->placement);
+        }
 
         if ($this->file) {
             // Read metadata before storing: storeAs() moves the temporary file
@@ -578,7 +589,7 @@ class ArtifactsManager extends Component
      */
     public function resetForm(): void
     {
-        $this->reset(['showForm', 'editingArtifactId', 'formType', 'artifactTitle', 'body', 'entryFile', 'placement', 'mdFile', 'bundleUpload', 'image', 'file', 'compareFromId', 'compareToId']);
+        $this->reset(['showForm', 'editingArtifactId', 'formType', 'artifactTitle', 'body', 'entryFile', 'placement', 'openedPlacement', 'mdFile', 'bundleUpload', 'image', 'file', 'compareFromId', 'compareToId']);
         $this->resetErrorBag();
         $this->forgetComparison();
         $this->announceFormSettled();

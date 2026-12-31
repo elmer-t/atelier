@@ -46,7 +46,8 @@ or a lower-trust agent.
   (so the agent gets no provenance or feedback on them anyway) and pushing binary payloads through
   MCP tool arguments is clunky.
 - **Reads every Artifact type** and **replies** to comments on every type, so the agent has full
-  project context and the conversational loop is whole.
+  project context and the conversational loop is whole. _Amended by #52:_ except a Creator only
+  file, which does not exist for an Agent: not in lists, counts, Threads or the digest.
 - **Cannot Resolve** a Thread and **cannot touch project lifecycle** (visibility, status, slug,
   project create/delete). These aren't bespoke agent checks: Resolve is already Creator-only keying
   off `role` (#14), so an `Agent`-role User is excluded for free, and the same role gate covers the

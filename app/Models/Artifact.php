@@ -188,6 +188,15 @@ class Artifact extends Model
     }
 
     /**
+     * Where a notification takes a Creator: to the feedback, or to the project's admin page
+     * when the project itself cannot be opened.
+     */
+    public function notificationUrl(): string
+    {
+        return $this->feedbackUrl() ?? route('admin.projects.manage', $this->project);
+    }
+
+    /**
      * Whether this artifact belongs in the downloads list (download-only Files).
      */
     public function isDownload(): bool
