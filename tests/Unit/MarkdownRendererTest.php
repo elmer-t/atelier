@@ -107,3 +107,38 @@ it('returns an empty string for blank input', function () {
     expect($this->renderer->render(null))->toBe('')
         ->and($this->renderer->render(''))->toBe('');
 });
+
+it('keeps the language of a fenced block so the stage can find a diagram', function () {
+    $html = $this->renderer->render("```mermaid\nflowchart LR\n    A --> B\n```");
+
+    expect($html)->toContain('<pre><code class="language-mermaid">flowchart LR')
+        // The source is text, never markup: the arrow stays escaped.
+        ->and($html)->toContain('A --&gt; B');
+});
+
+it('leaves a fenced block without a language unmarked', function () {
+    $html = $this->renderer->render("```\nplain\n```");
+
+    expect($html)->toContain('<pre><code>plain');
+});
+
+it('lets no class but a language through on raw html', function () {
+    $html = $this->renderer->render('<code class="fixed inset-0 language-mermaid z-50">x</code> <span class="fixed">y</span>');
+
+    expect($html)->toContain('<code class="language-mermaid">x</code>')
+        ->and($html)->not->toContain('fixed');
+});
+
+it('drops a class that names no language at all', function () {
+    $html = $this->renderer->render('<code class="fixed inset-0">x</code>');
+
+    expect($html)->toContain('<code>x</code>');
+});
+
+it('strips markup hidden in a diagram block', function () {
+    $html = $this->renderer->render("```mermaid\nflowchart LR\n    A[\"<img src=x onerror=alert(1)>\"] --> B\n```\n\n<pre><code class=\"language-mermaid\" onclick=\"alert(1)\"><script>alert(1)</script></code></pre>");
+
+    expect($html)->not->toContain('<img')
+        ->and($html)->not->toContain('<script')
+        ->and($html)->not->toContain('onclick');
+});

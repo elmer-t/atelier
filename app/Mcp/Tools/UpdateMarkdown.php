@@ -27,7 +27,7 @@ class UpdateMarkdown extends AgentTool
     {
         return [
             'artifact' => $schema->integer()->description('The markdown artifact id.')->required(),
-            'body' => $schema->string()->description('The new markdown body.')->required(),
+            'body' => $schema->string()->description('The new markdown body. A fenced code block with the language `mermaid` is drawn as a diagram.')->required(),
         ];
     }
 

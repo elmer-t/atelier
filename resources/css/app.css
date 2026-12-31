@@ -89,6 +89,13 @@ select:focus[data-flux-control] {
 .atelier-prose th, .atelier-prose td { @apply border border-zinc-200 px-3 py-2 text-left dark:border-zinc-800; }
 .atelier-prose th { @apply bg-zinc-50 font-semibold dark:bg-zinc-900; }
 
+/* A drawn Mermaid diagram (#49). Its SVG carries its own width; this only centres it and
+   keeps it inside the article column. */
+.atelier-prose .atelier-diagram { @apply my-6 flex justify-center; }
+.atelier-prose .atelier-diagram[data-diagram='pending'] { @apply min-h-24; }
+.atelier-prose .atelier-diagram svg { @apply h-auto max-w-full; }
+.atelier-prose .atelier-diagram-error { @apply -mt-2 mb-4 text-sm text-amber-700 dark:text-amber-500; }
+
 /* Comment anchors: the link between a Thread in the rail and its spot in the stage. */
 .atelier-anchor {
     @apply cursor-pointer rounded-sm bg-amber-100 px-0.5 text-inherit transition-colors dark:bg-amber-500/25;

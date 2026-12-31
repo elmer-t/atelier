@@ -1,7 +1,9 @@
 /**
  * Atelier front-end entry (#35).
  *
- * Two jobs, both about native web push:
+ * Mermaid diagrams on the stage live in their own module (#49), imported below.
+ *
+ * The rest of this file has two jobs, both about native web push:
  *
  *  1. Register the root-scope service worker on load. Registration alone never prompts
  *     for permission — it only readies the worker so a later, explicit opt-in can
@@ -10,6 +12,8 @@
  *     reply banner can turn a browser subscription on and off. The permission prompt
  *     is only ever raised from inside `enable()`, i.e. from a user click — never here.
  */
+
+import './diagrams';
 
 const PUSH_KIND_KEY = 'atelier.push.kind';
 const SUBSCRIBED_KEY = 'atelier.push.subscribed';

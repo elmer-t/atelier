@@ -605,7 +605,7 @@
             stage.closest('article')?.classList.add('comment-gutter-host');
 
             stage.querySelectorAll('p, li, h2, h3, blockquote').forEach((block) => {
-                if (block.querySelector(':scope > .comment-gutter-pin') || block.textContent.trim().length < 24) {
+                if (block.querySelector(':scope > .comment-gutter-pin') || block.closest('[data-diagram]') || block.textContent.trim().length < 24) {
                     return;
                 }
 
@@ -672,7 +672,13 @@
             }
 
             const id = item.dataset.commentId;
-            const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+            // A drawn diagram's labels are text nodes too, but a <mark> inside an SVG does
+            // not draw, and a diagram is not an Anchor target (#49).
+            const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT, {
+                acceptNode: (text) => text.parentElement?.closest('[data-diagram]')
+                    ? NodeFilter.FILTER_REJECT
+                    : NodeFilter.FILTER_ACCEPT,
+            });
             let node;
 
             while ((node = walker.nextNode())) {
@@ -708,7 +714,8 @@
          */
         drawBlockAnchor(stage, item, quote, id) {
             const norm = (text) => text.replace(/\s+/g, ' ').trim();
-            const blocks = [...stage.querySelectorAll('p, li, h1, h2, h3, h4, blockquote, td, pre')];
+            const blocks = [...stage.querySelectorAll('p, li, h1, h2, h3, h4, blockquote, td, pre')]
+                .filter((el) => ! el.closest('[data-diagram]'));
             const holds = (el, text) => norm(el.textContent).includes(text);
 
             const whole = blocks.filter((el) => holds(el, norm(quote)));
@@ -755,7 +762,8 @@
         },
     }"
     x-init="boot()"
-    x-on:threads-updated.window="$nextTick(() => sync())">
+    x-on:threads-updated.window="$nextTick(() => sync())"
+    x-on:diagrams-drawn.window="sync()">
 
     {{-- The tether. Fixed, so it crosses the stage/rail boundary; never intercepts a pointer. --}}
     <svg class="rail-tether" aria-hidden="true"></svg>
