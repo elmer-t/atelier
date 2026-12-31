@@ -320,6 +320,17 @@ Atelier captures client name + email at comment time and a persistent
   window. A client still active on any live project is never touched. Preview
   with `php artisan atelier:prune-client-data --dry-run`.
 
+Uploaded images lose their metadata, such as the GPS position of a photo, before
+they are stored (specs §5.4). This does not apply to PDF and Office files, or to
+images inside HTML bundles. Images that were uploaded before this was added are
+cleaned by a command that you run once after the update. It changes the stored
+files and cannot be undone, so make a backup of `storage/app` first:
+
+```bash
+php artisan atelier:remove-image-metadata --dry-run   # list the images that have metadata
+php artisan atelier:remove-image-metadata             # clean them
+```
+
 The data-subject contact address and the plain-language retention statement are
 configurable under `atelier.privacy` (`ATELIER_PRIVACY_CONTACT`,
 `ATELIER_PRIVACY_RETENTION`).
