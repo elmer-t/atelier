@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\DeletesStoredCommentCopies;
 use App\Enums\ArtifactOrigin;
 use App\Enums\ArtifactPlacement;
 use App\Enums\ArtifactType;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 
 /**
  * @property int $id
@@ -39,7 +41,7 @@ use Illuminate\Support\Carbon;
 class Artifact extends Model
 {
     /** @use HasFactory<ArtifactFactory> */
-    use HasFactory;
+    use DeletesStoredCommentCopies, HasFactory;
 
     /**
      * Transient seed for the first Revision when an Artifact is built through a
@@ -73,6 +75,14 @@ class Artifact extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    /**
+     * @return SupportCollection<int, int>
+     */
+    protected function commentIdsDeletedWithThis(): SupportCollection
+    {
+        return $this->comments()->pluck('id');
     }
 
     /**

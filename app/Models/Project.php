@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\DeletesStoredCommentCopies;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use Database\Factories\ProjectFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -37,7 +39,7 @@ use Illuminate\Support\Facades\Hash;
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
-    use HasFactory;
+    use DeletesStoredCommentCopies, HasFactory;
 
     /**
      * @return array<string, string>
@@ -81,6 +83,16 @@ class Project extends Model
     public function artifacts(): HasMany
     {
         return $this->hasMany(Artifact::class)->orderBy('sort_order');
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    protected function commentIdsDeletedWithThis(): Collection
+    {
+        return Comment::query()
+            ->whereRelation('artifact', 'project_id', $this->id)
+            ->pluck('id');
     }
 
     /**

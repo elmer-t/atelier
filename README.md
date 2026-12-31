@@ -305,8 +305,8 @@ Atelier captures client name + email at comment time and a persistent
   ```bash
   php artisan atelier:forget-client "client@example.com"
   ```
-  Anonymises the client and redacts their comment bodies, preserving thread
-  structure.
+  Anonymises the client and redacts their comment bodies, in the comments and in
+  the creator's notification bell, preserving thread structure.
 
 - **Time-based, on a schedule (opt-in):** off by default — erasure is
   on-request-only, matching the retention statement in `config/atelier.php`. Set
