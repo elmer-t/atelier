@@ -12,7 +12,14 @@
  * - A block that will not draw goes back to being a code block, with one line saying so.
  *
  * The code block is replaced rather than hidden, so its source text is not in the stage
- * for the comment anchors to find. The source is kept on the figure for a redraw.
+ * for the comment anchors to find. The source is remembered per figure for a redraw.
+ *
+ * What the rest of the page may rely on:
+ *   figure[data-diagram]        a diagram, `pending` or `drawn`; not an Anchor target
+ *   pre[data-diagram-failed]    a block that would not draw, shown as code again
+ *   html[data-diagrams=ready]   the newest pass has drawn, or given up on, every block
+ *   `diagrams-drawn` on window  raised at that same moment, because the article's
+ *                               height changed and the feedback rail must be placed again
  */
 
 const SOURCE_SELECTOR = '[data-artifact-stage] pre > code.language-mermaid';
@@ -20,8 +27,14 @@ const FIGURE_SELECTOR = '[data-artifact-stage] figure[data-diagram]';
 
 let mermaidModule = null;
 
-/** Counts renders, so every SVG gets ids of its own and a stale redraw can be dropped. */
-let serial = 0;
+/** The source text of each claimed figure, for a redraw and for a block that fails. */
+const diagramSources = new WeakMap();
+
+/**
+ * Counts drawing passes. A pass that is no longer the newest (the appearance changed
+ * again while it was drawing) leaves the page to the pass that replaced it.
+ */
+let drawPassCount = 0;
 
 function darkAppearance() {
     return document.documentElement.classList.contains('dark');
@@ -33,9 +46,8 @@ function loadMermaid() {
     return mermaidModule;
 }
 
-function message() {
-    return document.querySelector('[data-artifact-stage]')?.dataset.diagramError
-        || 'This diagram could not be drawn.';
+function drawFailureMessage() {
+    return document.querySelector('[data-artifact-stage]')?.dataset.diagramError ?? '';
 }
 
 /**
@@ -52,7 +64,7 @@ function claimBlocks() {
         const figure = document.createElement('figure');
         figure.className = 'atelier-diagram';
         figure.dataset.diagram = 'pending';
-        figure.diagramSource = code.textContent;
+        diagramSources.set(figure, code.textContent);
         pre.replaceWith(figure);
     });
 }
@@ -60,51 +72,57 @@ function claimBlocks() {
 /**
  * Put the source back as the code block it was, marked so it is not claimed again.
  */
-function fail(figure) {
+function restoreAsCodeBlock(figure) {
     const pre = document.createElement('pre');
     pre.dataset.diagramFailed = '';
 
     const code = document.createElement('code');
     code.className = 'language-mermaid';
-    code.textContent = figure.diagramSource;
+    code.textContent = diagramSources.get(figure) ?? '';
     pre.appendChild(code);
 
     // A div, not a paragraph: the comment gutter pins paragraphs, and this is not content.
     const note = document.createElement('div');
     note.className = 'atelier-diagram-error';
     note.setAttribute('role', 'note');
-    note.textContent = message();
+    note.textContent = drawFailureMessage();
 
     figure.replaceWith(pre, note);
 }
 
-async function draw(mermaid, figure, theme, run) {
-    const source = figure.diagramSource;
+async function draw(mermaid, figure, theme, pass, index) {
+    const source = diagramSources.get(figure) ?? '';
 
     try {
         if ((await mermaid.parse(source, { suppressErrors: true })) === false) {
             throw new Error('invalid diagram');
         }
 
-        const { svg } = await mermaid.render(`atelier-diagram-${run}-${(serial += 1)}`, source, {
-            config: { securityLevel: 'strict', theme },
+        // The id prefixes every id inside the SVG, so each drawing needs one of its own.
+        const { svg } = await mermaid.render(`atelier-diagram-${pass}-${index}`, source, {
+            config: { theme },
         });
 
-        // A newer redraw (the appearance changed again) owns the figure now.
-        if (figure.dataset.diagramRun !== String(run)) {
+        if (pass !== drawPassCount) {
             return;
         }
 
         figure.innerHTML = svg;
         figure.dataset.diagram = 'drawn';
     } catch (error) {
-        if (figure.isConnected) {
-            fail(figure);
+        if (pass === drawPassCount && figure.isConnected) {
+            restoreAsCodeBlock(figure);
         }
     }
 }
 
-let runs = 0;
+/**
+ * Tell the page the newest pass is finished: the article has its final height.
+ */
+function announceDrawn() {
+    document.documentElement.dataset.diagrams = 'ready';
+    window.dispatchEvent(new CustomEvent('diagrams-drawn'));
+}
 
 async function drawAll() {
     claimBlocks();
@@ -115,12 +133,8 @@ async function drawAll() {
         return;
     }
 
-    const run = (runs += 1);
+    const pass = (drawPassCount += 1);
     const theme = darkAppearance() ? 'dark' : 'default';
-
-    figures.forEach((figure) => {
-        figure.dataset.diagramRun = String(run);
-    });
 
     let mermaid;
 
@@ -129,18 +143,20 @@ async function drawAll() {
         mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
     } catch (error) {
         mermaidModule = null;
-        figures.forEach(fail);
+
+        if (pass === drawPassCount) {
+            figures.forEach(restoreAsCodeBlock);
+            announceDrawn();
+        }
 
         return;
     }
 
-    await Promise.all(figures.map((figure) => draw(mermaid, figure, theme, run)));
+    await Promise.all(figures.map((figure, index) => draw(mermaid, figure, theme, pass, index)));
 
-    document.documentElement.dataset.diagrams = 'ready';
-
-    // A drawn diagram is not as tall as its source was, and the feedback rail places every
-    // Thread level with text that just moved. The rail redraws its anchors on this event.
-    window.dispatchEvent(new CustomEvent('diagrams-drawn'));
+    if (pass === drawPassCount) {
+        announceDrawn();
+    }
 }
 
 function boot() {

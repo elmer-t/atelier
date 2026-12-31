@@ -73,6 +73,17 @@ it('shows the source and a message for a diagram that will not draw', function (
         ->assertNoJavaScriptErrors();
 });
 
+it('keeps a wide diagram inside the article column', function () {
+    $steps = implode(' --> ', array_map(fn (int $n): string => "S{$n}[Step number {$n}]", range(1, 14)));
+    [, $url] = stagePage($this->project, "```mermaid\nflowchart LR\n    {$steps}\n```\n");
+
+    $page = visit($url)->resize(390, 844)->assertPresent('html[data-diagrams="ready"]');
+
+    $overflow = $page->script("document.querySelector('figure[data-diagram] svg').getBoundingClientRect().width - document.querySelector('[data-artifact-stage]').getBoundingClientRect().width");
+
+    expect($overflow)->toBeLessThanOrEqual(0);
+});
+
 it('draws the diagram again when the appearance changes', function () {
     [, $url] = stagePage($this->project, FLOWCHART);
 
