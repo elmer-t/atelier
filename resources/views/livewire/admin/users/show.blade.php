@@ -93,13 +93,11 @@
                         <span>·</span>
                         <span>{{ $comment->created_at?->diffForHumans() }}</span>
 
-                        @if ($comment->isReply())
-                            <flux:badge size="sm" color="zinc">Reply</flux:badge>
-                        @endif
+                        <x-admin.comment-badges :comment="$comment" />
 
-                        @if ($comment->isResolved())
-                            <flux:badge size="sm" color="green">Resolved</flux:badge>
-                        @endif
+                        <div class="ml-auto">
+                            <x-admin.comment-actions :comment="$comment" />
+                        </div>
                     </div>
 
                     <flux:text class="whitespace-pre-line">{{ $comment->body }}</flux:text>
@@ -111,4 +109,6 @@
             {{ $this->comments->links() }}
         </div>
     @endif
+
+    <x-admin.edit-comment-modal />
 </div>

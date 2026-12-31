@@ -109,7 +109,8 @@ projects never appear.
 
 **Comment**:
 A piece of feedback left on an Artifact, attached to a specific spot on it and attributed to
-the name its author gave. Left by a Client or the Creator.
+the name its author gave. Left by a Client or the Creator. The Creator can edit or delete any
+Comment; one edited by someone other than its author says so.
 _Avoid_: note, annotation, remark
 
 **Anchor**:

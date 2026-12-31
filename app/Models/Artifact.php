@@ -153,6 +153,20 @@ class Artifact extends Model
     }
 
     /**
+     * Where a Creator who follows a Comment on this artifact lands: the artifact on the
+     * stage, or the project's admin page for one that does not open there. Null while the
+     * project is hard-disabled, when its page is a 404 for everyone.
+     */
+    public function feedbackUrl(): ?string
+    {
+        return match (true) {
+            $this->project->isHardDisabled() => null,
+            $this->showsInStage() => route('project.artifact', [$this->project, $this]),
+            default => route('admin.projects.manage', $this->project),
+        };
+    }
+
+    /**
      * Whether this artifact belongs in the downloads list (download-only Files).
      */
     public function isDownload(): bool

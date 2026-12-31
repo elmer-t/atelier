@@ -9,6 +9,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
@@ -21,7 +22,11 @@ use NotificationChannels\WebPush\WebPushMessage;
  * Queued so the outbound web-push and mail calls happen out of band: a slow or
  * failing push endpoint must never add latency to — or fail — the comment POST
  * that triggered it. Needs a running queue worker (see the deployment README).
+ *
+ * A Comment can be deleted while this waits in the queue. There is nothing left to tell
+ * then, so the job is dropped rather than recorded as failed (#50).
  */
+#[DeleteWhenMissingModels]
 class ArtifactCommentPosted extends Notification implements ShouldQueue
 {
     use Queueable;

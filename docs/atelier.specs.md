@@ -208,6 +208,7 @@ Behind Laravel auth (admin login). Multiple admin users supported.
   - add file artifact (upload any file); choose `placement` (defaulted from MIME), re-upload to replace.
   - set/reorder `sort_order` (manual ordering across all types).
   - delete artifact (purges its on-disk files).
+- **Comment moderation** — the Creator edits or deletes any Comment, from one page that lists the Comments of all projects (`admin/comments`, archived and expired projects included), from a User's page and from the feedback rail. A Comment edited by someone other than its author says so to everyone who can see it; the previous text is not kept. Deleting a root Comment deletes its Thread. Both carry through to the copies in the notification bell.
 - **Status control** — toggle `active`/`archived` per project.
 - **Visibility control** — toggle `private`/`public` per project.
 
