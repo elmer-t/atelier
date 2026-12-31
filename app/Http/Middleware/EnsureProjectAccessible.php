@@ -21,6 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
  *    panel (#30). It is the same bypass `admin.projects.artifact-preview` already
  *    makes for cover thumbnails. Hard-disabled projects still 404 for everyone.
  *
+ * It also runs on the Livewire requests of a page that is already open: see
+ * AppServiceProvider::configureLivewire().
+ *
  * See docs/atelier.specs.md §4, §9.
  */
 class EnsureProjectAccessible

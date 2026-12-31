@@ -222,7 +222,7 @@ Behind Laravel auth (admin login). Multiple admin users supported.
 ## 9. Status behaviour
 
 - **`active`** — normal. Viewable via link; if public, listed on the index.
-- **`archived`** — **hard-disabled** (decided). Retained in the DB but not reachable: not listed on the public index, and a direct link (project view **or** password gate) returns 404. Un-archiving restores access.
+- **`archived`** — **hard-disabled** (decided). Retained in the DB but not reachable: not listed on the public index, and a direct link (project view **or** password gate) returns 404. A project page that was already open stops working too: the same check runs on its Livewire requests. Un-archiving restores access.
 
 ---
 
