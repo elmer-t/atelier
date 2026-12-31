@@ -28,7 +28,7 @@ class CreateMarkdown extends AgentTool
         return [
             'project' => $schema->integer()->description('The project id.')->required(),
             'title' => $schema->string()->description('The artifact title.')->required(),
-            'body' => $schema->string()->description('The markdown body.')->required(),
+            'body' => $schema->string()->description('The markdown body. A fenced code block with the language `mermaid` is drawn as a diagram.')->required(),
         ];
     }
 

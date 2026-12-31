@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Markdown\CodeLanguageClassSanitizer;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
@@ -36,6 +37,10 @@ class MarkdownRenderer
             ->allowAttribute('rel', ['a'])
             ->allowAttribute('target', ['a'])
             ->allowElement('input', ['type', 'checked', 'disabled'])
+            // A fenced block's language, which the stage needs to tell a diagram from
+            // code (#49). Cut down to its `language-*` tokens by the sanitizer below.
+            ->allowAttribute('class', ['code'])
+            ->withAttributeSanitizer(new CodeLanguageClassSanitizer)
             ->forceHttpsUrls(false)
             // Symfony's sanitizer truncates its input at 20 KB by default, which
             // silently cuts off the rendered HTML of longer pages. Disable the cap

@@ -120,6 +120,7 @@ The artifact *concept* is unified, but each type has a **distinct storage pipeli
 - Authored via the admin UI: paste/enter markdown in a form (textarea), or upload a `.md` file (same result — stored as text in `Artifact.body`).
 - Rendered server-side at request time with CommonMark.
 - **Sanitization:** markdown may contain raw HTML (intentional escape hatch). Because markdown renders on the app's own origin, run rendered output through an HTML sanitizer to strip script/dangerous content. Rich/interactive content belongs in HTML artifacts, not markdown.
+- **Diagrams:** a fenced code block with the language `mermaid` is drawn as a diagram in the browser (#49). The server still sends it as a sanitized code block; Mermaid is bundled with the app, loaded only on a page that has a diagram, and runs with `securityLevel: 'strict'`. A diagram is not a comment Anchor target.
 - **Editing:** edit-in-place in a textarea in the admin UI.
 
 ### 5.2 Markdown images
