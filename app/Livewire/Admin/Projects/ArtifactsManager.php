@@ -16,6 +16,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -48,6 +50,10 @@ class ArtifactsManager extends Component
 
     public string $placement = 'stage';
 
+    /** The placement the edit form opened with, to tell a change from a leftover. */
+    #[Locked]
+    public string $openedPlacement = 'stage';
+
     public ?TemporaryUploadedFile $mdFile = null;
 
     public ?TemporaryUploadedFile $bundleUpload = null;
@@ -72,6 +78,13 @@ class ArtifactsManager extends Component
     {
         return $this->project->artifacts()->with('currentRevision')->get();
     }
+
+    /**
+     * The settings dialog, a component of its own, may have chosen another cover. Hearing
+     * of it is the whole handler: the re-render reads the project again.
+     */
+    #[On('project-settings-saved')]
+    public function refreshCover(): void {}
 
     /**
      * The Revision history of the markdown Artifact being edited, newest first.
@@ -206,6 +219,7 @@ class ArtifactsManager extends Component
         $this->body = (string) $artifact->body;
         $this->entryFile = (string) $artifact->entry_file;
         $this->placement = ($artifact->placement ?? ArtifactPlacement::Stage)->value;
+        $this->openedPlacement = $this->placement;
         $this->showForm = true;
     }
 
@@ -221,12 +235,15 @@ class ArtifactsManager extends Component
     }
 
     /**
-     * Default a newly chosen file's placement from its MIME type. The operator
-     * can still override the toggle afterwards.
+     * Default a new upload's placement from its MIME type. The Creator can still override
+     * the toggle afterwards. A replacement keeps the placement of the file it replaces, and
+     * Creator only is never undone here: either would publish a file unasked (#52).
      */
     public function updatedFile(): void
     {
-        if ($this->file !== null) {
+        if ($this->file !== null
+            && $this->editingArtifactId === null
+            && $this->placement !== ArtifactPlacement::CreatorOnly->value) {
             $this->placement = ArtifactPlacement::defaultForMime($this->file->getMimeType())->value;
         }
     }
@@ -416,7 +433,7 @@ class ArtifactsManager extends Component
                 'extensions:'.implode(',', config('atelier.uploads.file_extensions')),
                 'mimetypes:'.implode(',', config('atelier.uploads.file_mimetypes')),
             ],
-            'placement' => ['required', 'in:stage,download'],
+            'placement' => ['required', Rule::enum(ArtifactPlacement::class)],
         ], [
             'file.extensions' => __('You cannot upload this type of file. Upload a document or an image, for example a PDF file or an Office file.'),
             'file.mimetypes' => __('You cannot upload this type of file. Upload a document or an image, for example a PDF file or an Office file.'),
@@ -429,8 +446,13 @@ class ArtifactsManager extends Component
         $artifact->fill([
             'title' => $this->artifactTitle,
             'type' => ArtifactType::File,
-            'placement' => ArtifactPlacement::from($this->placement),
         ]);
+
+        // A form left open since before the file became Creator only must not publish it
+        // again with an edit of the title (#52).
+        if ($creating || $this->placement !== $this->openedPlacement) {
+            $artifact->placement = ArtifactPlacement::from($this->placement);
+        }
 
         if ($this->file) {
             // Read metadata before storing: storeAs() moves the temporary file
@@ -567,7 +589,7 @@ class ArtifactsManager extends Component
      */
     public function resetForm(): void
     {
-        $this->reset(['showForm', 'editingArtifactId', 'formType', 'artifactTitle', 'body', 'entryFile', 'placement', 'mdFile', 'bundleUpload', 'image', 'file', 'compareFromId', 'compareToId']);
+        $this->reset(['showForm', 'editingArtifactId', 'formType', 'artifactTitle', 'body', 'entryFile', 'placement', 'openedPlacement', 'mdFile', 'bundleUpload', 'image', 'file', 'compareFromId', 'compareToId']);
         $this->resetErrorBag();
         $this->forgetComparison();
         $this->announceFormSettled();

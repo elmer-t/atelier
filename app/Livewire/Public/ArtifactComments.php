@@ -3,6 +3,7 @@
 namespace App\Livewire\Public;
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\ModeratesComments;
 use App\Livewire\Concerns\ResolvesCommenter;
 use App\Models\Artifact;
 use App\Models\Comment;
@@ -12,6 +13,7 @@ use App\Notifications\ArtifactCommentPosted;
 use App\Notifications\ReplyOnYourThread;
 use App\Support\Artifacts\FeedbackAttention;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -30,8 +32,8 @@ use Livewire\Component;
  *
  * Because the surface is open to anyone holding a project link, the three paths a
  * stranger can reach — identity capture, posting, replying — are rate limited and
- * screened for automation before they mint a durable row. Resolving and deleting
- * are not: those are gated on authorization instead, and no anonymous visitor can
+ * screened for automation before they mint a durable row. Resolving, editing and
+ * deleting are not: those are gated on authorization instead, and no anonymous visitor can
  * reach them. See config/atelier.php ('comments') for the limits.
  *
  * @property Collection<int, Comment> $threads
@@ -39,6 +41,7 @@ use Livewire\Component;
  */
 class ArtifactComments extends Component
 {
+    use ModeratesComments;
     use ResolvesCommenter;
 
     public Artifact $artifact;
@@ -103,6 +106,15 @@ class ArtifactComments extends Component
     }
 
     /**
+     * The rail belongs to an Artifact on the stage. A page that was open when its file
+     * became Creator only, or a Download, gets the 404 the page itself now gives (#52).
+     */
+    public function booted(): void
+    {
+        abort_unless($this->artifact->showsInStage(), 404);
+    }
+
+    /**
      * The Threads on this Artifact — anchored roots, each with its flat replies.
      *
      * @return Collection<int, Comment>
@@ -112,7 +124,7 @@ class ArtifactComments extends Component
     {
         return $this->artifact->comments()
             ->roots()
-            ->with(['author', 'replies.author', 'resolver'])
+            ->with(['author', 'editor', 'replies.author', 'replies.editor', 'resolver'])
             ->latest()
             ->latest('id')
             ->get();
@@ -135,10 +147,11 @@ class ArtifactComments extends Component
     }
 
     /**
-     * Whether the current viewer may resolve Threads (a logged-in Creator only).
+     * Whether the current viewer may resolve Threads and edit or delete any Comment (a
+     * logged-in Creator only).
      */
     #[Computed]
-    public function canResolve(): bool
+    public function canModerate(): bool
     {
         return Auth::check() && Auth::user()->isCreator();
     }
@@ -217,7 +230,7 @@ class ArtifactComments extends Component
         }
 
         $this->validate([
-            'draft' => ['required', 'string', 'max:'.$this->maxBodyLength()],
+            'draft' => $this->commentBodyRules(),
             'draftAnchor.type' => ['required', 'in:text_range,image_region,html_point'],
         ]);
 
@@ -255,7 +268,7 @@ class ArtifactComments extends Component
             return;
         }
 
-        $this->validate(['replyDraft' => ['required', 'string', 'max:'.$this->maxBodyLength()]]);
+        $this->validate(['replyDraft' => $this->commentBodyRules()]);
 
         $comment = $this->artifact->comments()->create([
             'user_id' => $commenter->id,
@@ -314,16 +327,21 @@ class ArtifactComments extends Component
         $this->toggleResolved($rootId, false);
     }
 
-    public function deleteComment(int $commentId): void
+    /**
+     * @return HasMany<Comment, Artifact>
+     */
+    protected function moderatedComments(): HasMany
     {
-        $commenter = $this->currentCommenter();
-        $comment = $this->artifact->comments()->findOrFail($commentId);
+        return $this->artifact->comments();
+    }
 
-        if ($commenter === null || Gate::forUser($commenter)->denies('delete', $comment)) {
-            abort(403);
-        }
+    protected function moderator(): ?User
+    {
+        return $this->currentCommenter();
+    }
 
-        $comment->delete();
+    protected function commentsChanged(string $message): void
+    {
         $this->refreshThreads();
     }
 
@@ -434,11 +452,6 @@ class ArtifactComments extends Component
     private function limit(string $name): int
     {
         return (int) config('atelier.comments.rate_limits.'.$name);
-    }
-
-    private function maxBodyLength(): int
-    {
-        return (int) config('atelier.comments.max_body_length');
     }
 
     /**

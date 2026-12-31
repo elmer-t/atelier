@@ -19,7 +19,11 @@ use Symfony\Component\HttpFoundation\Response;
  *    project from the admin area anyway, so the gate would only stand between them
  *    and their own content — notably when following a comment link out of the Users
  *    panel (#30). It is the same bypass `admin.projects.artifact-preview` already
- *    makes for cover thumbnails. Hard-disabled projects still 404 for everyone.
+ *    makes. Hard-disabled projects still 404 for everyone, and so do the addresses
+ *    of a Creator only file (#52).
+ *
+ * It also runs on the Livewire requests of a page that is already open: see
+ * AppServiceProvider::configureLivewire().
  *
  * See docs/atelier.specs.md §4, §9.
  */

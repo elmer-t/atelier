@@ -26,7 +26,7 @@ class ProjectViewController extends Controller
 
         $project->load('artifacts.currentRevision');
 
-        // Download-only files never open in the stage.
+        // Download-only and Creator only files never open in the stage.
         abort_if($artifact !== null && ! $artifact->showsInStage(), 404);
 
         $current = $artifact ?? $project->artifacts->first(fn (Artifact $a) => $a->showsInStage());

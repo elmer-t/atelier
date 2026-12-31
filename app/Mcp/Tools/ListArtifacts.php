@@ -38,7 +38,7 @@ class ListArtifacts extends AgentTool
             return Response::error('Project not found.');
         }
 
-        $artifacts = $project->artifacts()->get()->map(fn (Artifact $artifact): array => [
+        $artifacts = $project->sharedArtifacts()->get()->map(fn (Artifact $artifact): array => [
             'id' => $artifact->id,
             'type' => $artifact->type->value,
             'title' => $artifact->title,

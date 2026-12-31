@@ -1008,7 +1008,12 @@
                             x-text="folded.includes({{ $thread->id }}) ? '▼' : '▲'">▲</button>
                     </div>
 
-                    <p class="rail-body mt-1 whitespace-pre-line text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">{{ $thread->body }}</p>
+                    @if ($editingCommentId === $thread->id)
+                        <x-public.comment-editor />
+                    @else
+                        <p class="rail-body mt-1 whitespace-pre-line text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">{{ $thread->body }}</p>
+                        <x-public.comment-edited :comment="$thread" />
+                    @endif
 
                     <div class="rail-open-only">
                         @if ($thread->replies->isNotEmpty())
@@ -1019,7 +1024,17 @@
                                             <span class="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">{{ $reply->author->name }}</span>
                                             <span class="shrink-0 text-[10px] text-zinc-400">{{ $reply->created_at?->diffForHumans(short: true) }}</span>
                                         </div>
-                                        <p class="whitespace-pre-line text-xs leading-snug text-zinc-600 dark:text-zinc-400">{{ $reply->body }}</p>
+                                        @if ($editingCommentId === $reply->id)
+                                            <x-public.comment-editor />
+                                        @else
+                                            <p class="whitespace-pre-line text-xs leading-snug text-zinc-600 dark:text-zinc-400">{{ $reply->body }}</p>
+                                            <x-public.comment-edited :comment="$reply" />
+                                            @if ($this->canModerate)
+                                                <div class="mt-1 flex items-center gap-2" x-on:click.stop>
+                                                    <x-public.comment-actions :comment="$reply" />
+                                                </div>
+                                            @endif
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -1041,7 +1056,7 @@
                                     <button type="button" x-on:click.stop="focusAnchor({{ $thread->id }})"
                                         class="rail-jump text-[11px] font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100">{{ __('Show in page') }}</button>
                                 @endif
-                                @if ($this->canResolve)
+                                @if ($this->canModerate)
                                     @if ($thread->isResolved())
                                         <button type="button" wire:click.stop="unresolve({{ $thread->id }})"
                                             class="text-[11px] font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100">{{ __('Reopen') }}</button>
@@ -1049,6 +1064,9 @@
                                         <button type="button" wire:click.stop="resolve({{ $thread->id }})"
                                             class="text-[11px] font-medium text-emerald-600 underline-offset-4 transition hover:underline dark:text-emerald-500">{{ __('Resolve') }}</button>
                                     @endif
+                                    @unless ($editingCommentId === $thread->id)
+                                        <x-public.comment-actions :comment="$thread" />
+                                    @endunless
                                 @endif
                             @endif
                         </div>

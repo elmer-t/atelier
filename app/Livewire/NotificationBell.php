@@ -3,7 +3,6 @@
 namespace App\Livewire;
 
 use App\Models\Artifact;
-use App\Models\Project;
 use App\Notifications\ArtifactCommentPosted;
 use Illuminate\Contracts\View\View;
 use Illuminate\Notifications\DatabaseNotification;
@@ -76,10 +75,11 @@ class NotificationBell extends Component
     }
 
     /**
-     * Mark one notification read and go to the artifact it points at. A signed-in
-     * Creator skips the password gate (EnsureProjectAccessible), so this lands even on
-     * a private project. A notification whose artifact or project has since been
-     * deleted still clears — it just refreshes in place instead of navigating.
+     * Mark one notification read and go to the artifact it points at, or to the project's
+     * admin page when the artifact or the project cannot be opened. A signed-in Creator skips
+     * the password gate (EnsureProjectAccessible), so this lands even on a private
+     * project. A notification whose artifact or project has since been deleted still
+     * clears — it just refreshes in place instead of navigating.
      */
     public function markRead(string $id): mixed
     {
@@ -92,14 +92,13 @@ class NotificationBell extends Component
         $notification->markAsRead();
         unset($this->unreadCount, $this->notifications);
 
-        $project = Project::find($notification->data['project_id'] ?? null);
-        $artifact = Artifact::find($notification->data['artifact_id'] ?? null);
+        $artifact = Artifact::query()->whereKey($notification->data['artifact_id'] ?? null)->first();
 
-        if ($project === null || $artifact === null) {
+        if ($artifact === null) {
             return null;
         }
 
-        return $this->redirect(route('project.artifact', [$project, $artifact]));
+        return $this->redirect($artifact->notificationUrl());
     }
 
     /**

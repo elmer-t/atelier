@@ -2,17 +2,20 @@
 
 namespace App\Models;
 
+use App\Concerns\DeletesStoredCommentCopies;
 use App\Enums\ArtifactOrigin;
 use App\Enums\ArtifactPlacement;
 use App\Enums\ArtifactType;
 use Database\Factories\ArtifactFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 
 /**
  * @property int $id
@@ -39,7 +42,7 @@ use Illuminate\Support\Carbon;
 class Artifact extends Model
 {
     /** @use HasFactory<ArtifactFactory> */
-    use HasFactory;
+    use DeletesStoredCommentCopies, HasFactory;
 
     /**
      * Transient seed for the first Revision when an Artifact is built through a
@@ -73,6 +76,14 @@ class Artifact extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    /**
+     * @return SupportCollection<int, int>
+     */
+    protected function commentIdsDeletedWithThis(): SupportCollection
+    {
+        return $this->comments()->pluck('id');
     }
 
     /**
@@ -140,6 +151,49 @@ class Artifact extends Model
     public function showsInStage(): bool
     {
         return ! $this->isFile() || $this->placement === ArtifactPlacement::Stage;
+    }
+
+    /**
+     * Whether only Creators may see this file (#52).
+     */
+    public function isCreatorOnly(): bool
+    {
+        return $this->isFile() && $this->placement === ArtifactPlacement::CreatorOnly;
+    }
+
+    /**
+     * The artifacts that Clients and Agents may know about: all but the Creator only files.
+     *
+     * @param  Builder<Artifact>  $query
+     */
+    public function scopeShared(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereNull('placement')
+            ->orWhere('placement', '!=', ArtifactPlacement::CreatorOnly));
+    }
+
+    /**
+     * Where a Creator who follows a Comment on this artifact lands: the artifact on the
+     * stage, or the project's admin page for one that does not open there. Null while the
+     * project is hard-disabled, when its page is a 404 for everyone.
+     */
+    public function feedbackUrl(): ?string
+    {
+        return match (true) {
+            $this->project->isHardDisabled() => null,
+            $this->showsInStage() => route('project.artifact', [$this->project, $this]),
+            default => route('admin.projects.manage', $this->project),
+        };
+    }
+
+    /**
+     * Where a notification takes a Creator: to the feedback, or to the project's admin page
+     * when the project itself cannot be opened.
+     */
+    public function notificationUrl(): string
+    {
+        return $this->feedbackUrl() ?? route('admin.projects.manage', $this->project);
     }
 
     /**

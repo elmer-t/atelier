@@ -51,11 +51,11 @@ abstract class AgentTool extends Tool
     }
 
     /**
-     * Resolve any Artifact by id.
+     * Resolve an Artifact by id. A Creator only file is not there for an Agent (#52).
      */
     protected function artifact(Request $request, string $key = 'artifact'): ?Artifact
     {
-        return Artifact::find((int) $request->get($key));
+        return Artifact::query()->shared()->find((int) $request->get($key));
     }
 
     /**

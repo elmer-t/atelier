@@ -105,6 +105,14 @@ class ArtifactFactory extends Factory
     }
 
     /**
+     * A file artifact that only Creators see — an image, so it can be a cover.
+     */
+    public function creatorOnly(): static
+    {
+        return $this->file(ArtifactPlacement::CreatorOnly);
+    }
+
+    /**
      * Establish the Artifact's first Revision from its drafted body. Attributed to
      * the acting User when one exists, else any existing User, else a throwaway
      * commenter — never a spurious Creator that could skew role-scoped queries.

@@ -2,15 +2,18 @@
 
 namespace App\Models;
 
+use App\Concerns\DeletesStoredCommentCopies;
 use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -37,7 +40,7 @@ use Illuminate\Support\Facades\Hash;
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
-    use HasFactory;
+    use DeletesStoredCommentCopies, HasFactory;
 
     /**
      * @return array<string, string>
@@ -84,6 +87,26 @@ class Project extends Model
     }
 
     /**
+     * The artifacts that Clients and Agents may know about ({@see Artifact::scopeShared()}).
+     *
+     * @return HasMany<Artifact, $this>
+     */
+    public function sharedArtifacts(): HasMany
+    {
+        return $this->artifacts()->shared();
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    protected function commentIdsDeletedWithThis(): Collection
+    {
+        return Comment::query()
+            ->whereRelation('artifact', 'project_id', $this->id)
+            ->pluck('id');
+    }
+
+    /**
      * The artifact chosen as this project's cover, if any. Only renders as an
      * image when it is an image artifact; other types fall back to the gradient
      * placeholder (see headerImageUrl).
@@ -96,17 +119,21 @@ class Project extends Model
     }
 
     /**
-     * The public URL of this project's cover image, or null when it has no header
-     * artifact or the chosen artifact is not an image. Callers render the gradient
-     * monogram fallback on null.
+     * The image in use as this project's cover: the chosen artifact, if it is an image.
+     */
+    public function coverImage(): ?Artifact
+    {
+        return $this->headerArtifact?->isImage() ? $this->headerArtifact : null;
+    }
+
+    /**
+     * The public URL of this project's cover image, or null when it has none. Callers
+     * render the gradient monogram fallback on null. The cover has an address of its own,
+     * so that a Creator only image can be the cover and still be closed everywhere else.
      */
     public function headerImageUrl(): ?string
     {
-        if ($this->headerArtifact === null || ! $this->headerArtifact->isImage()) {
-            return null;
-        }
-
-        return route('project.artifact.file', [$this, $this->headerArtifact]);
+        return $this->coverImage() === null ? null : route('project.cover', $this);
     }
 
     public function isPrivate(): bool
@@ -145,6 +172,20 @@ class Project extends Model
     public function isHardDisabled(): bool
     {
         return $this->isArchived() || $this->isExpired();
+    }
+
+    /**
+     * The projects whose public links work: the query form of not being
+     * {@see isHardDisabled()}. The two change together.
+     *
+     * @param  Builder<Project>  $query
+     */
+    public function scopeReachable(Builder $query): void
+    {
+        $query->where('status', ProjectStatus::Active)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('expires_at')
+                ->orWhere('expires_at', '>=', now()));
     }
 
     /**

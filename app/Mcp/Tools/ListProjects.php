@@ -31,7 +31,7 @@ class ListProjects extends AgentTool
     protected function perform(Request $request, User $agent): Response
     {
         $projects = Project::query()
-            ->withCount('artifacts')
+            ->withCount('sharedArtifacts as artifacts_count')
             ->orderBy('id')
             ->get()
             ->map(fn (Project $project): array => [

@@ -64,16 +64,16 @@
                                 <span class="text-sm font-semibold">{{ $row['count'] }}</span>
                             </div>
                             <div class="min-w-0 flex-1">
-                                {{-- Straight to the artifact the feedback sits on; the Creator's
-                                     session skips the password gate. --}}
-                                @if ($row['project']->isHardDisabled())
+                                {{-- Straight to the artifact the feedback sits on, if it opens on
+                                     the stage; the Creator's session skips the password gate. --}}
+                                @if (($feedbackUrl = $row['artifact']->feedbackUrl()) === null)
                                     <div class="flex items-center gap-2">
                                         <span class="truncate font-medium">{{ $row['artifact']->title }}</span>
                                         <flux:badge size="sm" color="amber">Project unavailable</flux:badge>
                                     </div>
                                 @else
                                     <a
-                                        href="{{ route('project.artifact', ['project' => $row['project'], 'artifact' => $row['artifact']]) }}"
+                                        href="{{ $feedbackUrl }}"
                                         class="block truncate font-medium hover:underline"
                                     >
                                         {{ $row['artifact']->title }}
@@ -109,7 +109,7 @@
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="truncate font-medium">{{ $project->title }}</div>
-                                <div class="text-xs text-zinc-400">No artifacts yet — add content before sharing</div>
+                                <div class="text-xs text-zinc-400">Nothing for clients to see yet — add content before sharing</div>
                             </div>
                             <flux:button size="sm" variant="filled" icon="plus" :href="route('admin.projects.manage', $project)" wire:navigate>
                                 Add content

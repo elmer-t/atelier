@@ -4,30 +4,31 @@ namespace App\Livewire\Admin\Users;
 
 use App\Http\Middleware\EnsureProjectAccessible;
 use App\Livewire\Concerns\ManagesUserAccounts;
+use App\Livewire\Concerns\ModeratesCommentList;
 use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 /**
  * One person's page: who they are, everything they have said, and the two actions
  * that apply to a Client — deactivate or delete (#30). There is deliberately no way
  * to edit someone else's name or email here; a Creator edits their own under Settings.
  *
- * This is the only place in the admin area that browses Comments, so each one links
- * out to the artifact it was left on. A signed-in Creator skips the project password
- * gate ({@see EnsureProjectAccessible}), so those links land on the artifact rather
- * than bouncing to the unlock screen.
+ * Their Comments can be edited and deleted here as on the Comments page (#50), and each
+ * one links to where its feedback can be read (`Artifact::feedbackUrl()`). A signed-in
+ * Creator skips the project password gate ({@see EnsureProjectAccessible}), so a link to
+ * the stage does not bounce to the unlock screen.
  */
 #[Title('User')]
 class Show extends Component
 {
     use ManagesUserAccounts;
-    use WithPagination;
+    use ModeratesCommentList;
 
     public User $user;
 
@@ -49,11 +50,20 @@ class Show extends Component
     #[Computed]
     public function comments(): LengthAwarePaginator
     {
-        return $this->user->comments()
-            ->with('artifact.project')
+        return $this->moderatedComments()
+            ->with(['artifact.project', 'parent', 'editor'])
+            ->withCount('replies')
             ->latest()
             ->latest('id')
             ->paginate(self::PER_PAGE);
+    }
+
+    /**
+     * @return HasMany<Comment, User>
+     */
+    protected function moderatedComments(): HasMany
+    {
+        return $this->user->comments();
     }
 
     public function deactivate(): void

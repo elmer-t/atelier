@@ -80,11 +80,11 @@
 
                 <div wire:key="comment-{{ $comment->id }}" class="px-4 py-3">
                     <div class="mb-1 flex items-center gap-2 text-xs text-zinc-400">
-                        @if ($project->isHardDisabled())
+                        @if (($feedbackUrl = $comment->artifact->feedbackUrl()) === null)
                             <span>{{ $project->title }} · {{ $comment->artifact->title }}</span>
                             <flux:badge size="sm" color="amber">Project unavailable</flux:badge>
                         @else
-                            <a href="{{ route('project.artifact', ['project' => $project, 'artifact' => $comment->artifact]) }}"
+                            <a href="{{ $feedbackUrl }}"
                                 class="truncate hover:underline">
                                 {{ $project->title }} · {{ $comment->artifact->title }}
                             </a>
@@ -93,13 +93,11 @@
                         <span>·</span>
                         <span>{{ $comment->created_at?->diffForHumans() }}</span>
 
-                        @if ($comment->isReply())
-                            <flux:badge size="sm" color="zinc">Reply</flux:badge>
-                        @endif
+                        <x-admin.comment-badges :comment="$comment" />
 
-                        @if ($comment->isResolved())
-                            <flux:badge size="sm" color="green">Resolved</flux:badge>
-                        @endif
+                        <div class="ml-auto">
+                            <x-admin.comment-actions :comment="$comment" />
+                        </div>
                     </div>
 
                     <flux:text class="whitespace-pre-line">{{ $comment->body }}</flux:text>
@@ -111,4 +109,6 @@
             {{ $this->comments->links() }}
         </div>
     @endif
+
+    <x-admin.edit-comment-modal />
 </div>

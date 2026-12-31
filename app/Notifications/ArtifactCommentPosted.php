@@ -9,6 +9,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
 
@@ -21,7 +22,11 @@ use NotificationChannels\WebPush\WebPushMessage;
  * Queued so the outbound web-push and mail calls happen out of band: a slow or
  * failing push endpoint must never add latency to — or fail — the comment POST
  * that triggered it. Needs a running queue worker (see the deployment README).
+ *
+ * A Comment can be deleted while this waits in the queue. There is nothing left to tell
+ * then, so the job is dropped rather than recorded as failed (#50).
  */
+#[DeleteWhenMissingModels]
 class ArtifactCommentPosted extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -64,17 +69,17 @@ class ArtifactCommentPosted extends Notification implements ShouldQueue
                 'project' => $project->title,
             ]))
             ->line($this->comment->body)
-            ->action(__('View project'), route('project.artifact', [$project, $artifact]));
+            ->action(__('View project'), $artifact->notificationUrl());
     }
 
     /**
-     * The browser push a subscribed Creator gets. Clicking it opens the artifact,
-     * which the service worker reads off `data.url`.
+     * The browser push a subscribed Creator gets. Clicking it opens the artifact
+     * or, when that is not on the stage, the project's admin page. The service worker
+     * reads the address off `data.url`.
      */
     public function toWebPush(object $notifiable, self $notification): WebPushMessage
     {
         $artifact = $this->comment->artifact;
-        $project = $artifact->project;
         $verb = $this->comment->isReply() ? __('replied on') : __('commented on');
 
         return (new WebPushMessage)
@@ -84,7 +89,7 @@ class ArtifactCommentPosted extends Notification implements ShouldQueue
                 'title' => $artifact->title,
             ]))
             ->body($this->comment->body)
-            ->data(['url' => route('project.artifact', [$project, $artifact])]);
+            ->data(['url' => $artifact->notificationUrl()]);
     }
 
     /**

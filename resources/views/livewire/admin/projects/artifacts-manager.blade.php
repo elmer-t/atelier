@@ -64,11 +64,19 @@
                             class="max-w-full truncate text-sm hover:underline">{{ $artifact->title }}</button>
                         @if ($artifact->isFile())
                             <span class="ml-1 text-xs text-zinc-400">
-                                · {{ $artifact->isDownload() ? 'download' : 'in stage' }}
+                                · {{ $artifact->placement?->label() }}
                             </span>
+                            @if ($project->coverImage()?->is($artifact))
+                                <span class="text-xs text-zinc-400" data-test="cover-artifact">· cover</span>
+                            @endif
                         @endif
                     </div>
                     <div class="flex items-center gap-0.5">
+                        @if ($artifact->isCreatorOnly())
+                            {{-- No page of the project shows it, so it opens from here. --}}
+                            <flux:button size="xs" variant="ghost" icon="arrow-top-right-on-square" aria-label="Open file"
+                                :href="route('admin.projects.artifact-preview', [$project, $artifact])" target="_blank" />
+                        @endif
                         <flux:button size="xs" variant="ghost" icon="chevron-up"
                             wire:click="moveUp({{ $artifact->id }})" :disabled="$loop->first" />
                         <flux:button size="xs" variant="ghost" icon="chevron-down"
@@ -299,9 +307,11 @@
                     <flux:radio.group wire:model="placement" label="Placement" variant="segmented">
                         <flux:radio value="stage" label="Show in stage" />
                         <flux:radio value="download" label="Download only" />
+                        <flux:radio value="creator_only" label="Creator only" />
                     </flux:radio.group>
                     <flux:text size="sm" class="text-zinc-400">
                         Staged files open in the viewer (browser-rendered); download-only files appear in the downloads list.
+                        Clients cannot see creator-only files, unless you use one as the cover image.
                     </flux:text>
 
                     <div wire:loading wire:target="file,save">

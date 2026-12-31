@@ -29,14 +29,16 @@ use Illuminate\Support\Collection;
 class FeedbackAttention
 {
     /**
-     * Attention for every Artifact in the Project, keyed by artifact id. Artifacts with
-     * no Threads are present too, so a caller can read a level for any of them.
+     * Attention for every Artifact on the Project's stage, keyed by artifact id. Artifacts
+     * with no Threads are present too, so a caller can read a level for any of them. A file
+     * that does not open on the stage has no rail to read its Threads in, so they ask
+     * nothing of anyone here.
      *
      * @return array<int, ArtifactAttention>
      */
     public function for(Project $project, ?User $viewer): array
     {
-        $artifactIds = $project->artifacts->pluck('id');
+        $artifactIds = $project->artifacts->filter->showsInStage()->pluck('id');
 
         /** @var Collection<int, Collection<int, Comment>> $threads */
         $threads = Comment::query()

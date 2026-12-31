@@ -33,7 +33,10 @@ class ReplyToThread extends AgentTool
     {
         $request->validate(['body' => 'required|string|max:5000']);
 
-        $root = Comment::query()->roots()->find((int) $request->get('thread'));
+        $root = Comment::query()
+            ->roots()
+            ->onSharedArtifacts()
+            ->find((int) $request->get('thread'));
 
         if ($root === null) {
             return Response::error('Thread not found.');

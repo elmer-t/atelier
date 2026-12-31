@@ -99,8 +99,8 @@ class Dashboard extends Component
     }
 
     /**
-     * Active projects with no artifacts yet — they need content before they can
-     * be shared with a Client.
+     * Active projects with nothing for a Client to see yet: no artifacts, or Creator only
+     * files alone. They need content before they can be shared.
      *
      * @return EloquentCollection<int, Project>
      */
@@ -108,7 +108,7 @@ class Dashboard extends Component
     public function needsContent(): EloquentCollection
     {
         return $this->sortProjects(
-            $this->filterProjects(Project::query()->where('status', ProjectStatus::Active)->doesntHave('artifacts')),
+            $this->filterProjects(Project::query()->where('status', ProjectStatus::Active)->doesntHave('sharedArtifacts')),
         )->get();
     }
 
@@ -125,9 +125,8 @@ class Dashboard extends Component
             $this->filterProjects(
                 Project::query()
                     ->where('status', ProjectStatus::Active)
-                    ->has('artifacts')
-                    ->whereNull('last_viewed_at')
-                    ->withCount('artifacts'),
+                    ->has('sharedArtifacts')
+                    ->whereNull('last_viewed_at'),
             ),
         )->get();
     }

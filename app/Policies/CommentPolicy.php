@@ -8,16 +8,24 @@ use App\Models\User;
 /**
  * Feedback permissions key off the User's role, not identity heuristics (ADR-0003):
  * an author manages their own Comment, and the Creator alone resolves Threads and
- * deletes anyone's Comment — the human gate that closes the loop.
+ * edits or deletes anyone's Comment — the human gate that closes the loop.
  */
 class CommentPolicy
 {
     /**
-     * Only the author may edit their own Comment.
+     * Only the Creator browses the Comments of every project.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->isCreator();
+    }
+
+    /**
+     * The author edits their own Comment; the Creator edits any (#50).
      */
     public function update(User $user, Comment $comment): bool
     {
-        return $comment->user_id === $user->id;
+        return $comment->user_id === $user->id || $user->isCreator();
     }
 
     /**
