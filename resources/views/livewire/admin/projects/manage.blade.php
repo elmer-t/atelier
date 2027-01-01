@@ -135,7 +135,7 @@
                 </flux:radio.group>
 
                 <flux:radio.group wire:model.live="status" label="Status" variant="segmented"
-                    description="Archived projects stay reachable by link, hidden from the index.">
+                    description="Nobody can open an archived project, not even with the link.">
                     <flux:radio value="active" label="Active" />
                     <flux:radio value="archived" label="Archived" />
                 </flux:radio.group>

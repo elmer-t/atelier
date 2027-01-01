@@ -186,6 +186,15 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 <!-- Kept outside the laravel-boost-guidelines block above so `boost` regeneration preserves it. -->
 
+## Browser tests in a cloud session
+
+- The session-start hook links the container's Chromium to the revision that Playwright
+  looks for. Do not run `playwright install` there.
+- Never pipe the output of a run that includes `tests/Browser`: Playwright's server outlives
+  the tests and keeps the pipe open, so the command does not return. Write to a file:
+  `php artisan test --compact tests/Browser >/tmp/browser.log 2>&1 </dev/null`. Then stop the
+  `playwright run-server` process that stays behind.
+
 ## Issues & pull requests
 
 - When work implements or fixes a tracked issue, add a closing keyword to the

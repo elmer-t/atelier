@@ -190,6 +190,15 @@ it('mounts the toggles from the project state', function () {
         ->assertSet('isArchived', true);
 });
 
+it('says that archiving closes the project to everyone', function () {
+    $project = Project::factory()->public()->archived()->create();
+
+    Livewire::test(Manage::class, ['project' => $project])
+        ->assertSee('Nobody can open an archived project, not even with the link.');
+
+    $this->get(route('project.show', $project))->assertNotFound();
+});
+
 it('saves visibility and status from the toggles', function () {
     $project = Project::factory()->private('secret')->create();
 

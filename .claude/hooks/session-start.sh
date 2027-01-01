@@ -3,7 +3,7 @@
 # SessionStart hook for Claude Code on the web.
 #
 # Bootstraps the project so tests, Pint, and Larastan run in a fresh remote
-# container. It works around two egress-proxy limitations of that environment:
+# container. It works around three limitations of that environment:
 #
 #   1. GitHub *dist* zipballs (api.github.com / codeload) are blocked for repos
 #      outside the session's scope, so Composer cannot use the fast dist path and
@@ -11,6 +11,9 @@
 #      in the lock), so it is installed from a git clone via a temporary path repo.
 #   2. fonts.bunny.net is blocked, so the Vite build skips remote font resolution
 #      via ATELIER_SKIP_REMOTE_FONTS (guarded in vite.config.js).
+#   3. The container ships one Chromium and Playwright's download is blocked, while the
+#      locked Playwright looks for its own revision. That revision is linked to the
+#      Chromium that is there, so tests/Browser can run.
 #
 # Runs in ASYNC mode: the session starts immediately and this work proceeds in
 # the background, because a cold-container Composer source install is slow and
@@ -126,6 +129,30 @@ if [ ! -f public/build/manifest.json ]; then
     ATELIER_SKIP_REMOTE_FONTS=1 npm run build
 else
     log "Front-end build already present; skipping"
+fi
+
+# --- 5. Browser for tests/Browser --------------------------------------------
+link_playwright_browser() {
+    # $1: browser name in Playwright's browsers.json. $2: its folder prefix on disk.
+    local wanted present
+    wanted=$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find(b => b.name === '$1').revision")
+    if [ -z "$wanted" ] || [ -e "$PLAYWRIGHT_BROWSERS_PATH/$2-$wanted" ]; then
+        return 0
+    fi
+
+    present=$(find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 1 -type d -name "$2-[0-9]*" | sort -V | tail -n 1)
+    if [ -z "$present" ]; then
+        log "WARNING: no $1 in $PLAYWRIGHT_BROWSERS_PATH; tests/Browser cannot run"
+        return 0
+    fi
+
+    log "Linking $1 revision $wanted to $(basename "$present")"
+    ln -s "$present" "$PLAYWRIGHT_BROWSERS_PATH/$2-$wanted"
+}
+
+if [ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -d "$PLAYWRIGHT_BROWSERS_PATH" ]; then
+    link_playwright_browser chromium chromium
+    link_playwright_browser chromium-headless-shell chromium_headless_shell
 fi
 
 touch "$READY_MARKER"
