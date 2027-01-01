@@ -128,7 +128,7 @@ it('adds a download-only file when placement is set to download', function () {
     Livewire::test(ArtifactsManager::class, ['project' => $this->project])
         ->call('startCreate', 'file')
         ->set('artifactTitle', 'Spec')
-        ->set('file', UploadedFile::fake()->create('spec.pdf', 20, 'application/pdf'))
+        ->set('file', UploadedFile::fake()->createWithContent('spec.pdf', str_pad('%PDF-1.7', 20 * 1024)))
         ->set('placement', ArtifactPlacement::Download->value)
         ->call('save')
         ->assertHasNoErrors()

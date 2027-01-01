@@ -60,3 +60,11 @@ function something()
 {
     // ..
 }
+
+/**
+ * An image with metadata, all formats that Atelier cleans. See ImageMetadataRemoverTest.
+ */
+function imageFixture(string $name): string
+{
+    return file_get_contents(base_path("tests/Fixtures/images/{$name}"));
+}

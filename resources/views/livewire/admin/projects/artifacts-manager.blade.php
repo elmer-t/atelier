@@ -134,7 +134,6 @@
 
                         @unless ($editingArtifactId)
                             <flux:input type="file" wire:model="mdFile" label="…or upload a .md file" accept=".md,.markdown,.txt" />
-                            <flux:error name="mdFile" />
                         @endunless
                     @else
                         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="revision-panel">
@@ -288,7 +287,6 @@
                     @endif
                     <flux:input type="file" wire:model="bundleUpload" label="HTML file or bundle (.html, .zip)" accept=".html,.htm,.zip"
                         description="Use a zip when the page needs its own CSS, script or image files." />
-                    <flux:error name="bundleUpload" />
                     <flux:input wire:model="entryFile" label="Entry file (optional)" placeholder="index.html"
                         description="Only for a zip. Leave blank to auto-detect (index.html preferred)." />
 
@@ -302,7 +300,6 @@
                         </flux:callout>
                     @endif
                     <flux:input type="file" wire:model="file" label="File" />
-                    <flux:error name="file" />
 
                     <flux:radio.group wire:model="placement" label="Placement" variant="segmented">
                         <flux:radio value="stage" label="Show in stage" />

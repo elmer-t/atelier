@@ -8,11 +8,14 @@ use App\Models\Artifact;
 use App\Models\ArtifactRevision;
 use App\Models\Project;
 use App\Services\BundleUnpacker;
+use App\Services\ImageMetadataRemover;
 use App\Support\Artifacts\MarkdownRevisionWriter;
+use App\Support\Images\UnreadableImage;
 use App\Support\RevisionDiff;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -21,6 +24,7 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use RuntimeException;
 
 /**
  * @phpstan-import-type DiffSection from RevisionDiff
@@ -248,11 +252,11 @@ class ArtifactsManager extends Component
         }
     }
 
-    public function save(BundleUnpacker $unpacker, MarkdownRevisionWriter $writer): void
+    public function save(BundleUnpacker $unpacker, MarkdownRevisionWriter $writer, ImageMetadataRemover $remover): void
     {
         match ($this->formType) {
             ArtifactType::Html->value => $this->saveHtml($unpacker),
-            ArtifactType::File->value => $this->saveFile(),
+            ArtifactType::File->value => $this->saveFile($remover),
             default => $this->saveMarkdown($writer),
         };
     }
@@ -387,7 +391,7 @@ class ArtifactsManager extends Component
                         $artifact,
                         filled($this->entryFile) ? $this->entryFile : null,
                     );
-            } catch (\RuntimeException $e) {
+            } catch (RuntimeException $e) {
                 if ($creating) {
                     $artifact->delete();
                 }
@@ -417,7 +421,32 @@ class ArtifactsManager extends Component
             && in_array(strtolower($this->bundleUpload->getClientOriginalExtension()), ['html', 'htm'], true);
     }
 
-    protected function saveFile(): void
+    /**
+     * Take the metadata out of an uploaded image before it is stored, so that the original
+     * never is (#57). Any other file passes unchanged. False when the image is damaged: its
+     * metadata cannot be found then, so it is refused and not kept.
+     */
+    protected function cleanUpload(ImageMetadataRemover $remover, string $field): bool
+    {
+        try {
+            $remover->remove($this->{$field}->getRealPath());
+        } catch (UnreadableImage) {
+            $this->{$field}->delete();
+            $this->reset($field);
+            $this->addError($field, __('The system cannot read this image. Open it in an image editor, save it again, and upload the new file.'));
+
+            return false;
+        } catch (RuntimeException $exception) {
+            report($exception);
+            $this->addError($field, __('The system cannot store the file. Try again.'));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function saveFile(ImageMetadataRemover $remover): void
     {
         $creating = ! $this->editingArtifactId;
 
@@ -455,12 +484,14 @@ class ArtifactsManager extends Component
         }
 
         if ($this->file) {
-            // Read metadata before storing: storeAs() moves the temporary file
-            // when the target and temp disks match, so getSize()/getMimeType()
-            // would fail on the now-removed source afterwards.
+            if (! $this->cleanUpload($remover, 'file')) {
+                return;
+            }
+
+            // Read the type before storing: storeAs() moves the temporary file when the
+            // target and temp disks match, so getMimeType() would fail afterwards.
             $original = $this->file->getClientOriginalName();
             $mimeType = $this->file->getMimeType();
-            $size = $this->file->getSize();
 
             $stored = $this->file->storeAs(
                 "artifacts/{$this->project->id}",
@@ -482,7 +513,7 @@ class ArtifactsManager extends Component
             $artifact->stored_path = $stored;
             $artifact->original_filename = $original;
             $artifact->mime_type = $mimeType;
-            $artifact->size_bytes = $size;
+            $artifact->size_bytes = Storage::disk('local')->size($stored);
         }
 
         $artifact->save();
@@ -490,11 +521,15 @@ class ArtifactsManager extends Component
         $this->finish($artifact, __('File saved.'));
     }
 
-    public function uploadImage(): void
+    public function uploadImage(ImageMetadataRemover $remover): void
     {
         $this->validate([
             'image' => ['required', 'image', 'max:8192'],
         ]);
+
+        if (! $this->cleanUpload($remover, 'image')) {
+            return;
+        }
 
         $extension = $this->image->getClientOriginalExtension() ?: 'png';
         $filename = Str::uuid().'.'.$extension;

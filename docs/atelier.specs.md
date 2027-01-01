@@ -126,6 +126,7 @@ The artifact *concept* is unified, but each type has a **distinct storage pipeli
 
 ### 5.2 Markdown images
 - Images used in markdown are uploaded alongside the markdown artifact and referenced by relative path.
+- Metadata is removed at upload, as for file artifacts (§5.4).
 - Store under app storage (see §8), served by the app. These are a sub-resource of the markdown artifact, **not** a `file` artifact of their own.
 - These are app-origin artifacts, distinct from sandbox HTML artifacts.
 
@@ -138,7 +139,8 @@ The artifact *concept* is unified, but each type has a **distinct storage pipeli
 
 ### 5.4 File artifacts
 - **Upload = the file itself.** Admin uploads any file; it is stored under app storage (see §8) with its original filename, MIME type and size recorded.
-- **The app never decodes formats.** Serving is format-agnostic: the file is streamed through the app (gated by the project session) with its stored `Content-Type`. Rendering is the **browser's** job — modern browsers render images and PDFs (and some office formats) inline and fall back to downloading anything they can't. This is why there is no per-format code and no `image`/`pdf`/`office` artifact subtypes.
+- **The app never decodes formats.** Serving is format-agnostic: the file is streamed through the app (gated by the project session) with its stored `Content-Type`. Rendering is the **browser's** job — modern browsers render images and PDFs (and some office formats) inline and fall back to downloading anything they can't. This is why serving has no per-format code and there are no `image`/`pdf`/`office` artifact subtypes.
+- **Uploading has one exception: metadata in images.** At upload, before the file is stored, a JPEG, PNG, WebP or GIF loses everything that is not needed to draw the picture: the position and time of a photo, its maker, previews, text, and any bytes behind the picture (#57). This applies to every placement, downloads included. The picture data is copied, not decoded, so the picture does not change; the colour profile, the animation and the orientation stay. A damaged image is refused, because its metadata cannot be found. Images that were stored before this rule are cleaned with `php artisan atelier:remove-image-metadata`. Other file types keep their metadata, and so do images inside HTML bundles.
 - **`placement`** decides where the file surfaces (§7.1): `stage` files render in the viewer (inline, with a download button); `download` files appear only in the downloads list; `creator_only` files appear only in the admin area. The default for a new upload is inferred from its MIME type, operator-overridable.
 - **Two dispositions, one file:** stage rendering requests the file with `Content-Disposition: inline`; the download action requests it with `attachment`. Both go through the same gated controller.
 - **Editing = re-upload** (replaces the stored file) and/or change title/placement. A re-upload keeps the placement, so it never publishes a Creator only file.
